@@ -1,0 +1,5 @@
+deployment:
+  tasks:
+    - export DEPLOY_ROOT=/home3/bhuyatzn/deploy
+    - export REPO_ROOT=/home3/bhuyatzn/repos/site-repo
+    - /bin/bash $DEPLOY_ROOT/scripts/atomic-deploy.sh
