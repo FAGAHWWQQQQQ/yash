@@ -11,8 +11,6 @@
 import './playground.css';
 
 const DEFAULT_COLORS = ['#FC7726', '#A10000', '#737373', '#F4F1EC', '#FC7726'];
-const COLS = 10;
-const ROWS = 20;
 const PIECES = [
   [[1, 1, 1, 1]],
   [[1, 0, 0], [1, 1, 1]],
@@ -73,7 +71,7 @@ export function initPlayground(el, { reduce = false } = {}) {
   el.appendChild(live);
 
   // ---------- state ----------
-  let W = 0, H = 0, dpr = 1, cell = 24, bx = 0, by = 0, compact = false;
+  let W = 0, H = 0, dpr = 1, cell = 30, bx = 0, by = 0, compact = false, cols = 30, rows = 10;
   let board, piece, next, score, lines, level, over, paused;
   let mode = 'demo'; // 'demo' | 'player'
   let autoOn = !reduce;
@@ -98,7 +96,7 @@ export function initPlayground(el, { reduce = false } = {}) {
 
   function reset(newMode) {
     mode = newMode;
-    board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    board = Array.from({ length: rows }, () => Array(cols).fill(null));
     score = 0; lines = 0; level = 1; over = false; paused = false;
     bag = [];
     next = makePiece(nextKind());
@@ -108,7 +106,7 @@ export function initPlayground(el, { reduce = false } = {}) {
   }
   function spawn() {
     piece = next;
-    piece.x = Math.floor((COLS - piece.m[0].length) / 2);
+    piece.x = Math.floor((cols - piece.m[0].length) / 2);
     piece.y = -1;
     next = makePiece(nextKind());
     botPlan = null;
@@ -119,7 +117,7 @@ export function initPlayground(el, { reduce = false } = {}) {
       for (let c = 0; c < m[r].length; c++) {
         if (!m[r][c]) continue;
         const X = x + c, Y = y + r;
-        if (X < 0 || X >= COLS || Y >= ROWS) return true;
+        if (X < 0 || X >= cols || Y >= rows) return true;
         if (Y >= 0 && b[Y][X]) return true;
       }
     }
@@ -165,7 +163,7 @@ export function initPlayground(el, { reduce = false } = {}) {
       if (mode === 'player') score += pts;
       lines += full.length;
       level = 1 + Math.floor(lines / 10);
-      full.forEach((r) => { board.splice(r, 1); board.unshift(Array(COLS).fill(null)); });
+      full.forEach((r) => { board.splice(r, 1); board.unshift(Array(cols).fill(null)); });
       if (mode === 'player' && full.length >= 2) say(`${full.length} rows cleared`);
     }
     spawn();
@@ -184,17 +182,17 @@ export function initPlayground(el, { reduce = false } = {}) {
 
   // ---------- bot (demo player) ----------
   function evaluate(b) {
-    const heights = Array(COLS).fill(0);
+    const heights = Array(cols).fill(0);
     let holes = 0;
-    for (let c = 0; c < COLS; c++) {
+    for (let c = 0; c < cols; c++) {
       let seen = false;
-      for (let r = 0; r < ROWS; r++) {
-        if (b[r][c]) { if (!seen) heights[c] = ROWS - r; seen = true; }
+      for (let r = 0; r < rows; r++) {
+        if (b[r][c]) { if (!seen) heights[c] = rows - r; seen = true; }
         else if (seen) holes++;
       }
     }
     let bump = 0;
-    for (let c = 0; c < COLS - 1; c++) bump += Math.abs(heights[c] - heights[c + 1]);
+    for (let c = 0; c < cols - 1; c++) bump += Math.abs(heights[c] - heights[c + 1]);
     const agg = heights.reduce((a, h) => a + h, 0);
     return { agg, holes, bump };
   }
@@ -202,7 +200,7 @@ export function initPlayground(el, { reduce = false } = {}) {
     let bestPlan = null;
     let m = piece.m;
     for (let rot = 0; rot < 4; rot++) {
-      for (let x = -2; x < COLS; x++) {
+      for (let x = -2; x < cols; x++) {
         if (collides(m, x, 0) && collides(m, x, -1)) continue;
         let y = -1;
         if (collides(m, x, y)) continue;
@@ -212,9 +210,9 @@ export function initPlayground(el, { reduce = false } = {}) {
         m.forEach((row, r) => row.forEach((v, c) => { if (v) { if (y + r < 0) ok = false; else b[y + r][x + c] = 1; } }));
         if (!ok) continue;
         let cleared = 0;
-        for (let r = ROWS - 1; r >= 0; r--) if (b[r].every(Boolean)) { b.splice(r, 1); b.unshift(Array(COLS).fill(null)); cleared++; r++; }
+        for (let r = rows - 1; r >= 0; r--) if (b[r].every(Boolean)) { b.splice(r, 1); b.unshift(Array(cols).fill(null)); cleared++; r++; }
         const e = evaluate(b);
-        const s = -0.51 * e.agg + 0.76 * cleared - 0.36 * e.holes - 0.18 * e.bump + Math.random() * 0.05;
+        const s = -0.51 * e.agg + 0.76 * cleared - 0.36 * e.holes - 0.18 * e.bump + Math.random() * 0.6;
         if (!bestPlan || s > bestPlan.s) bestPlan = { s, rot, x };
       }
       m = rotate(m);
@@ -260,11 +258,12 @@ export function initPlayground(el, { reduce = false } = {}) {
     canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     compact = W < 700;
-    const padH = compact ? 134 : 0;
-    const top = compact ? 74 : 84;
-    cell = Math.floor(Math.min((H - top - 20 - padH) / ROWS, (W - 40) / COLS));
-    bx = Math.round(W / 2 - (COLS * cell) / 2);
-    by = top;
+    cell = compact ? 26 : 34;
+    const c = Math.max(8, Math.floor(W / cell));
+    const r = Math.max(6, Math.floor((H - 6) / cell));
+    bx = Math.round((W - c * cell) / 2);
+    by = H - 2 - r * cell;
+    if (c !== cols || r !== rows) { cols = c; rows = r; if (board) reset(mode === 'player' && !over ? 'player' : 'demo'); }
   }
 
   function text(t, x, y, size, color = fg, align = 'left', weight = 500) {
@@ -276,16 +275,12 @@ export function initPlayground(el, { reduce = false } = {}) {
 
   function draw() {
     ctx.clearRect(0, 0, W, H);
-    const bw = COLS * cell, bh = ROWS * cell;
-    // well
-    ctx.globalAlpha = 0.5;
+    const bw = cols * cell, bh = rows * cell;
+    void bh;
+    // floor line (same as the old footer edge)
     ctx.strokeStyle = line;
-    ctx.lineWidth = 1;
-    for (let c = 1; c < COLS; c++) { ctx.beginPath(); ctx.moveTo(bx + c * cell + 0.5, by); ctx.lineTo(bx + c * cell + 0.5, by + bh); ctx.stroke(); }
-    for (let r = 1; r < ROWS; r++) { ctx.beginPath(); ctx.moveTo(bx, by + r * cell + 0.5); ctx.lineTo(bx + bw, by + r * cell + 0.5); ctx.stroke(); }
-    ctx.globalAlpha = 1;
     ctx.lineWidth = 2;
-    ctx.strokeRect(bx - 1, by - 1, bw + 2, bh + 2);
+    ctx.beginPath(); ctx.moveTo(0, H - 1); ctx.lineTo(W, H - 1); ctx.stroke();
 
     // settled blocks
     board.forEach((row, r) => row.forEach((b, c) => { if (b) glyph(bx + c * cell, by + r * cell, cell, b.g, colorOf(b.k)); }));
@@ -305,31 +300,24 @@ export function initPlayground(el, { reduce = false } = {}) {
     parts.forEach((p) => { ctx.globalAlpha = Math.max(0, p.life); glyph(p.x - p.s / 2, p.y - p.s / 2, p.s, p.g, colorOf(p.k), p.r); });
     ctx.globalAlpha = 1;
 
-    // side panels
-    const stats = [['Score', score], ['Lines', lines], ['Level', level], ['Best', Math.max(best, mode === 'player' ? score : 0)]];
-    if (compact) {
-      stats.forEach(([l, v], i) => {
-        const x = 20 + i * ((W - 40) / 4);
-        text(l.toUpperCase(), x, 26, 10, fg, 'left', 400);
-        text(String(v), x, 50, 20);
-      });
-    } else {
-      const lx = bx - 40;
-      stats.forEach(([l, v], i) => {
-        text(l.toUpperCase(), lx, by + 18 + i * 74, 11, fg, 'right', 400);
-        text(String(v), lx, by + 50 + i * 74, 28, fg, 'right');
-      });
-      const rx = bx + bw + 40;
-      text('NEXT', rx, by + 18, 11, fg, 'left', 400);
-      next.m.forEach((row, r) => row.forEach((v, c) => { if (v) glyph(rx + c * cell, by + 34 + r * cell, cell, (next.k + r + c) % 4, colorOf(next.k)); }));
-      text(mode === 'demo' ? 'DEMO — PRESS PLAY' : paused ? 'PAUSED' : 'YOUR GAME', rx, by + 150, 11, accent, 'left', 500);
-      ['← → move', '↑ rotate', '↓ soft drop', 'space drop', 'P pause'].forEach((t, i) => text(t, rx, by + 182 + i * 22, 13, fg, 'left', 400));
+    // small stats, top-left (buttons sit top-right as before)
+    const stats = [['Score', score], ['Lines', lines], ['Best', Math.max(best, mode === 'player' ? score : 0)]];
+    stats.forEach(([l, v], i) => {
+      const x = 24 + i * (compact ? 70 : 92);
+      text(l.toUpperCase(), x, 30, 10, fg, 'left', 400);
+      text(String(v), x, 54, compact ? 18 : 22);
+    });
+    if (!compact && mode === 'player' && !over) {
+      const nx = 24 + 3 * 92;
+      text('NEXT', nx, 30, 10, fg, 'left', 400);
+      const s2 = 14;
+      next.m.forEach((row, r) => row.forEach((v, c) => { if (v) glyph(nx + c * s2, 38 + r * s2, s2, (next.k + r + c) % 4, colorOf(next.k)); }));
     }
 
     // overlays
     if (over || paused) {
-      ctx.fillStyle = 'rgba(0,0,0,.45)';
-      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = 'rgba(0,0,0,.35)';
+      ctx.fillRect(0, 0, W, H);
       if (over) {
         text('GAME OVER', bx + bw / 2, by + bh / 2 - 10, Math.max(16, cell * 0.9), '#fff', 'center');
         if (mode === 'player') text(`Score ${score} · press Play`, bx + bw / 2, by + bh / 2 + 20, 13, '#fff', 'center', 400);
