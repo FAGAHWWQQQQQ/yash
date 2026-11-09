@@ -5,6 +5,49 @@
 // - Glass bar: a liquid body. It squashes with scroll speed, tilts toward the pointer,
 //   slides away when you scroll down and drops back with an overshoot when you scroll up.
 // - Menu links: jelly squash on hover, then lean toward the pointer (magnetic).
+// - Extra motion (initHeaderExtras): physics drop-in entrance, liquid pill that
+//   stretches between links and tracks the section you're reading, letter roll on
+//   hover, wave through the wordmark, scroll-progress line, live ping on Contact,
+//   and an idle hop of the logo shapes.
+
+const EXTRA_CSS = `
+header .x-glass > div{position:relative}
+header .x-pill{position:absolute;left:0;top:50%;height:34px;margin-top:-17px;width:10px;border-radius:999px;z-index:0;pointer-events:none;opacity:0;
+  background:rgba(252,119,38,.14);box-shadow:inset 0 0 0 1px rgba(252,119,38,.35),0 6px 16px rgba(161,0,0,.10)}
+header .x-glass > div > a{position:relative;z-index:1}
+header .x-ch{display:inline-block;overflow:hidden;vertical-align:top;line-height:1.3;height:1.3em}
+header .x-ci{display:inline-block;text-shadow:0 1.3em 0 currentColor;will-change:transform}
+header .x-word-ch{display:inline-block;will-change:transform}
+header .x-progress{position:absolute;left:26px;right:26px;bottom:3px;height:2px;border-radius:2px;pointer-events:none;transform:scaleX(0);transform-origin:0 50%;
+  background:linear-gradient(90deg,#FC7726,#A10000 70%,#111)}
+header .x-ping{position:relative}
+header .x-ping::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;animation:x-ping 2.2s cubic-bezier(0,0,.2,1) infinite}
+@keyframes x-ping{0%{transform:scale(1);opacity:.7}80%,100%{transform:scale(3.2);opacity:0}}
+@media (max-width:640px){header .x-pill{display:none}}
+`;
+
+function splitChars(el, cls, inner) {
+  const label = el.textContent.trim();
+  [...el.childNodes].forEach((n) => {
+    if (n.nodeType !== 3 || !n.textContent.trim()) return;
+    const frag = document.createDocumentFragment();
+    [...n.textContent].forEach((c) => {
+      const o = document.createElement('span');
+      o.className = cls;
+      o.setAttribute('aria-hidden', 'true');
+      if (inner) {
+        const i = document.createElement('span');
+        i.className = inner;
+        i.textContent = c === ' ' ? ' ' : c;
+        o.appendChild(i);
+      } else o.textContent = c === ' ' ? ' ' : c;
+      frag.appendChild(o);
+    });
+    n.replaceWith(frag);
+  });
+  if (el.tagName === 'A') el.setAttribute('aria-label', label);
+  return [...el.querySelectorAll(inner ? '.' + inner : '.' + cls)];
+}
 
 export function initHeader({ gsap, lenis, reduce = false }) {
   const header = document.querySelector('header');
@@ -32,6 +75,99 @@ export function initHeader({ gsap, lenis, reduce = false }) {
   shapes.forEach((el) => { el.style.willChange = 'transform'; el.style.display = 'block'; });
   if (bar) { bar.style.willChange = 'transform'; bar.style.transformStyle = 'preserve-3d'; }
   header.style.perspective = '900px';
+
+  // ---------- extra motion ----------
+  const style = document.createElement('style');
+  style.textContent = EXTRA_CSS;
+  document.head.appendChild(style);
+  const navLinks = links.filter((a) => a !== logo);
+  const menu = navLinks[0]?.parentElement;
+  const word = logo?.querySelector('span:not([aria-hidden])');
+  if (word) word.style.whiteSpace = 'nowrap';
+  const wordChars = word ? splitChars(word, 'x-word-ch') : [];
+
+  // entrance: the bar drops from above and lands with a squash; shapes rain in and bounce
+  B.y = -120; B.sx = 0.55; B.vsy = 0.25;
+  S.forEach((p, i) => { p.y = -70 - i * 38; p.vy = 0; p.r = (i - 1) * 90; p.airborne = true; });
+  if (segs.length) gsap.from(segs, { clipPath: 'inset(0 100% 0 0)', duration: 1.1, ease: 'expo.inOut', stagger: 0.12 });
+  if (wordChars.length) gsap.from(wordChars, { yPercent: 120, rotate: 12, autoAlpha: 0, duration: 0.9, ease: 'back.out(2.2)', stagger: 0.06, delay: 0.45 });
+  if (navLinks.length) gsap.from(navLinks, { autoAlpha: 0, y: -18, duration: 0.8, ease: 'back.out(2)', stagger: 0.07, delay: 0.6, clearProps: 'opacity,visibility' });
+
+  // wave through the wordmark when you hover the logo
+  logo?.addEventListener('pointerenter', () => {
+    gsap.timeline()
+      .to(wordChars, { y: -7, rotate: -8, duration: 0.18, ease: 'power2.out', stagger: 0.04 })
+      .to(wordChars, { y: 0, rotate: 0, duration: 0.7, ease: 'elastic.out(1.2, 0.3)', stagger: 0.04 }, 0.18);
+  });
+
+  // letter roll on menu hover
+  navLinks.forEach((el) => {
+    el.style.whiteSpace = 'nowrap';
+    const rollers = splitChars(el, 'x-ch', 'x-ci');
+    el.addEventListener('pointerenter', () => {
+      gsap.fromTo(rollers, { yPercent: 0 }, { yPercent: -100, duration: 0.45, ease: 'power3.inOut', stagger: 0.025, overwrite: true,
+        onComplete: () => gsap.set(rollers, { yPercent: 0 }) });
+    });
+  });
+
+  // contact dot pings like a live indicator
+  header.querySelector('a[href="#contact"] > span[aria-hidden]')?.classList.add('x-ping');
+
+  // liquid pill: leading edge moves fast, trailing edge lags, so it stretches between links
+  let pill, active = null;
+  if (menu) {
+    pill = document.createElement('span');
+    pill.className = 'x-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    menu.prepend(pill);
+    const P = { l: 0, r: 0 };
+    let shown = false;
+    const render = () => { pill.style.left = `${(P.l - 14).toFixed(1)}px`; pill.style.width = `${(P.r - P.l + 28).toFixed(1)}px`; };
+    const moveTo = (el) => {
+      if (!el) { gsap.to(pill, { opacity: 0, scale: 0.8, duration: 0.3 }); shown = false; return; }
+      const l = el.offsetLeft, r = l + el.offsetWidth;
+      if (!shown) {
+        P.l = l; P.r = r; render();
+        gsap.fromTo(pill, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'elastic.out(1, 0.5)' });
+        shown = true;
+        return;
+      }
+      const right = l > P.l;
+      gsap.to(P, { l, duration: right ? 0.65 : 0.35, ease: right ? 'elastic.out(1, 0.6)' : 'power3.out', onUpdate: render, overwrite: false });
+      gsap.to(P, { r, duration: right ? 0.35 : 0.65, ease: right ? 'power3.out' : 'elastic.out(1, 0.6)', onUpdate: render, overwrite: false });
+    };
+    navLinks.forEach((el) => el.addEventListener('pointerenter', () => moveTo(el)));
+    menu.addEventListener('pointerleave', () => moveTo(active));
+    // follow the section being read
+    const byId = new Map(navLinks.map((a) => [a.getAttribute('href').slice(1), a]));
+    const visible = new Map();
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => visible.set(e.target.id, e.isIntersecting ? e.intersectionRatio : 0));
+      let best = null, bestR = 0;
+      visible.forEach((r, id) => { if (r > bestR) { bestR = r; best = id; } });
+      const next = best ? byId.get(best) : null;
+      if (next !== active) { active = next; if (!menu.matches(':hover')) moveTo(active); }
+    }, { threshold: [0, 0.15, 0.3, 0.5, 0.75], rootMargin: '-30% 0px -40% 0px' });
+    byId.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
+  }
+
+  // scroll-progress line along the bottom of the glass bar
+  if (bar) {
+    const prog = document.createElement('span');
+    prog.className = 'x-progress';
+    prog.setAttribute('aria-hidden', 'true');
+    bar.appendChild(prog);
+    const setP = gsap.quickTo(prog, 'scaleX', { duration: 0.4, ease: 'power2.out' });
+    lenis?.on('scroll', ({ scroll, limit }) => setP(limit ? scroll / limit : 0));
+  }
+
+  // idle: every few seconds the logo shapes do a little wave-hop
+  let lastInput = performance.now();
+  ['pointermove', 'wheel', 'keydown', 'touchstart'].forEach((t) => window.addEventListener(t, () => { lastInput = performance.now(); }, { passive: true }));
+  setInterval(() => {
+    if (document.hidden || performance.now() - lastInput < 3500 || hidden) return;
+    S.forEach((p, i) => setTimeout(() => { if (!p.airborne) { p.vy = -5.5; p.vr = (i % 2 ? -1 : 1) * 14; p.airborne = true; kick(); } }, i * 120));
+  }, 6500);
 
   // ---------- inputs ----------
   window.addEventListener('pointermove', (e) => {
@@ -72,7 +208,7 @@ export function initHeader({ gsap, lenis, reduce = false }) {
   });
 
   links.forEach((el) => {
-    el.style.display = el.style.display || 'inline-block';
+    if (getComputedStyle(el).display === 'inline') el.style.display = 'inline-block';
     const xTo = gsap.quickTo(el, 'x', { duration: 0.7, ease: 'elastic.out(1, 0.35)' });
     const yTo = gsap.quickTo(el, 'y', { duration: 0.7, ease: 'elastic.out(1, 0.35)' });
     el.addEventListener('pointerenter', () => {
