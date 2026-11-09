@@ -52,7 +52,7 @@ export function initPlayground(el, { reduce = false } = {}) {
   };
   if (ui) {
     ui.innerHTML = '';
-    var hint = chip('span', 'playground__hint', 'Shape Stack · ← → move · ↑ rotate · space drop');
+    var hint = chip('span', 'playground__hint', 'Shape Stack · drag & drop · ← → ↑ space');
     var playBtn = chip('button', 'playground__btn', 'Play', { type: 'button' });
     var pauseBtn = chip('button', 'playground__btn', 'Pause', { type: 'button' });
     var autoBtn = chip('button', 'playground__btn', 'Auto: on', { type: 'button', 'aria-pressed': 'true' });
@@ -314,6 +314,11 @@ export function initPlayground(el, { reduce = false } = {}) {
       next.m.forEach((row, r) => row.forEach((v, c) => { if (v) glyph(nx + c * s2, 38 + r * s2, s2, (next.k + r + c) % 4, colorOf(next.k)); }));
     }
 
+    if (mode === 'demo' && !over) {
+      ctx.globalAlpha = 0.55 + Math.sin(performance.now() / 500) * 0.2;
+      text('▶  CLICK TO PLAY · DRAG & DROP THE SHAPES', W / 2, compact ? 92 : 104, compact ? 12 : 14, accent, 'center', 500);
+      ctx.globalAlpha = 1;
+    }
     // overlays
     if (over || paused) {
       ctx.fillStyle = 'rgba(0,0,0,.35)';
@@ -383,22 +388,44 @@ export function initPlayground(el, { reduce = false } = {}) {
     if (mode !== 'player' && (a === 'drop' || e.key === 'Enter')) { startGame(); return; }
     act(a);
   });
-  canvas.addEventListener('click', () => { if (mode !== 'player' || over) startGame(); else canvas.focus({ preventScroll: true }); });
-
-  // swipe / tap on the board
-  let touch = null;
-  canvas.addEventListener('touchstart', (e) => { const t = e.touches[0]; touch = { x: t.clientX, y: t.clientY, t: performance.now(), moved: false }; }, { passive: true });
-  canvas.addEventListener('touchmove', (e) => {
-    if (!touch || mode !== 'player') return;
-    const t = e.touches[0];
-    const dx = t.clientX - touch.x;
-    if (Math.abs(dx) > cell) { act(dx > 0 ? 'right' : 'left'); touch.x = t.clientX; touch.moved = true; }
-    if (t.clientY - touch.y > cell * 3) { act('drop'); touch = null; }
-  }, { passive: true });
-  canvas.addEventListener('touchend', () => {
-    if (touch && !touch.moved && mode === 'player' && !over && performance.now() - touch.t < 250) act('rot');
-    touch = null;
+  // drag & drop: grab the falling piece, slide it, let go to drop it; a quick tap rotates
+  let drag = null;
+  const colAt = (clientX) => {
+    const r = canvas.getBoundingClientRect();
+    return Math.floor((clientX - r.left - bx) / cell - piece.m[0].length / 2 + 0.5);
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (mode !== 'player' || over) startGame();
+    else canvas.focus({ preventScroll: true });
+    if (paused) return;
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false };
+    canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor = 'grabbing';
   });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id || !isPlayer()) return;
+    if (Math.abs(e.clientX - drag.x0) > 6 || Math.abs(e.clientY - drag.y0) > 6) drag.moved = true;
+    if (!drag.moved) return;
+    const target = colAt(e.clientX);
+    let guard = cols;
+    while (piece.x !== target && guard-- > 0) { if (!move(piece.x < target ? 1 : -1)) break; }
+    // pulling down past the piece speeds it up
+    const r = canvas.getBoundingClientRect();
+    if (e.clientY - r.top > by + (piece.y + piece.m.length) * cell + cell * 1.5) { softDrop(); }
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    canvas.style.cursor = '';
+    if (!isPlayer()) return;
+    if (d.moved) hardDrop();
+    else if (performance.now() - d.t < 300) turn();
+    syncUi();
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) { drag = null; canvas.style.cursor = ''; } });
+
   pad.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act(b.dataset.a); });
 
   playBtn?.addEventListener('click', startGame);
