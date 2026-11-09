@@ -98,7 +98,7 @@ export function initHero({ reduce = false } = {}) {
       curT[0] = e.clientX; curT[1] = e.clientY;
       const overControl = !!e.target.closest('a, button, input, textarea, select, canvas');
       cursor.classList.toggle('is-on', !inside);
-      curScaleT = overControl ? 2.1 : 1;
+      curScaleT = overControl ? 1.6 : 1;
     }
     kick();
   }, { passive: true });

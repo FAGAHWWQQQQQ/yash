@@ -18,9 +18,9 @@
   left: 0;
   top: 0;
   z-index: 100;
-  width: 34px;
-  height: 34px;
-  margin: -17px 0 0 -17px;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
   border-radius: 50%;
   pointer-events: none;
   background: rgba(255, 255, 255, 0.04) !important;
