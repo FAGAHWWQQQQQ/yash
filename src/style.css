@@ -6,53 +6,6 @@
   animation: none !important;
 }
 
-/* ---------- Matter.js playground (footer) ---------- */
-.playground {
-  position: relative;
-  max-width: 1200px;
-  height: 340px;
-  margin: 0 auto;
-  border-bottom: 2px solid #3a3a3a;
-  overflow: hidden;
-}
-.playground canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: grab;
-}
-.playground canvas:active {
-  cursor: grabbing;
-}
-.playground__ui {
-  position: absolute;
-  top: 20px;
-  right: 24px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-  pointer-events: none;
-}
-.playground__ui > * {
-  pointer-events: auto;
-}
-.playground__hint,
-.playground__btn {
-  padding: 10px 16px;
-  border-radius: 999px;
-  border: none;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f4f1ec;
-  font: inherit;
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-.playground__btn {
-  min-height: 44px;
-  cursor: pointer;
-}
 .playground__btn:focus-visible,
 [data-magnetic]:focus-visible {
   outline: 2px solid #fc7726;

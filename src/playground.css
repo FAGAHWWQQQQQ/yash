@@ -1,0 +1,67 @@
+/* ---------- Matter.js playground (footer) ----------
+   Theme per page with --pg-border, --pg-chip-bg, --pg-chip-fg on .playground */
+.playground {
+  position: relative;
+  max-width: 1200px;
+  height: 340px;
+  margin: 0 auto;
+  border-bottom: 2px solid var(--pg-border, #3a3a3a);
+  overflow: hidden;
+}
+.playground canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.playground canvas:active {
+  cursor: grabbing;
+}
+.playground__ui {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.playground__ui > * {
+  pointer-events: auto;
+}
+.playground__hint,
+.playground__btn {
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: none;
+  background: var(--pg-chip-bg, rgba(255, 255, 255, 0.08));
+  color: var(--pg-chip-fg, #f4f1ec);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.playground__btn {
+  min-height: 44px;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+.playground__btn:hover {
+  transform: translateY(-2px);
+}
+.playground__btn[aria-pressed="false"] {
+  opacity: 0.6;
+}
+.playground__btn:focus-visible {
+  outline: 2px solid var(--pg-focus, #fc7726);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .playground { height: 300px; }
+  .playground__hint { display: none; }
+}

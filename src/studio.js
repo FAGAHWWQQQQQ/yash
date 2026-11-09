@@ -1,13 +1,17 @@
 // Shared motion for the Films / Food / Interiors pages.
-// Lenis smooth scroll + GSAP section reveals. Extend per studio as you design them.
+// Lenis smooth scroll + GSAP section reveals + the physics playground above the footer. Extend per studio as you design them.
 import 'lenis/dist/lenis.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { initPlayground } from './playground.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
-if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+initPlayground(document.getElementById('playground'), { reduce });
+
+if (!reduce) {
   const lenis = new Lenis({ anchors: true });
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((t) => lenis.raf(t * 1000));
