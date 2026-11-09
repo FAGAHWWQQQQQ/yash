@@ -1,0 +1,117 @@
+/* Extra styles for the scripted site. Page styles live in each HTML <head>. */
+
+/* When JS runs, GSAP takes over the entrance + scroll reveals from the CSS fallbacks */
+.js .x-rise,
+.js .x-reveal {
+  animation: none !important;
+}
+
+/* ---------- Matter.js playground (footer) ---------- */
+.playground {
+  position: relative;
+  max-width: 1200px;
+  height: 340px;
+  margin: 0 auto;
+  border-bottom: 2px solid #3a3a3a;
+  overflow: hidden;
+}
+.playground canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.playground canvas:active {
+  cursor: grabbing;
+}
+.playground__ui {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.playground__ui > * {
+  pointer-events: auto;
+}
+.playground__hint,
+.playground__btn {
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f1ec;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.playground__btn {
+  min-height: 44px;
+  cursor: pointer;
+}
+.playground__btn:focus-visible,
+[data-magnetic]:focus-visible {
+  outline: 2px solid #fc7726;
+  outline-offset: 3px;
+}
+
+/* ---------- Liquid glass cursor ---------- */
+.x-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.04) !important;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.x-cursor.is-on {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .x-cursor {
+    display: none;
+  }
+}
+
+/* SplitText masks: leave room for descenders (the g in "feeling") */
+.x-word-mask {
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+/* Dark glass chips in the footer: softer highlight so the text stays readable */
+.playground .x-sheen {
+  opacity: 0.25;
+}
+
+/* Phones: the glass menu keeps the logo + Contact on one line */
+@media (max-width: 640px) {
+  header .x-glass {
+    flex-wrap: nowrap !important;
+  }
+  header .x-glass > div {
+    gap: 0 !important;
+  }
+  header .x-glass > div > a:not([href="#contact"]) {
+    display: none;
+  }
+}
+
+/* Status dot pings like a live indicator */
+@keyframes xPing {
+  0% { box-shadow: 0 0 0 0 rgba(47, 143, 78, 0.55); }
+  100% { box-shadow: 0 0 0 12px rgba(47, 143, 78, 0); }
+}
+.js #top span[style*="#2F8F4E"] {
+  animation: xPing 1.8s ease-out infinite !important;
+}
