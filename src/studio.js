@@ -4,11 +4,12 @@ import 'lenis/dist/lenis.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { reduce, mountMotionToggle } from './motion.js';
 import { initPlayground } from './playground.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+mountMotionToggle();
 initPlayground(document.getElementById('playground'), { reduce });
 
 if (!reduce) {

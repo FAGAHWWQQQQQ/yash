@@ -8,6 +8,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import Lenis from 'lenis';
+import { reduce, mountMotionToggle } from './motion.js';
 import { initPlayground } from './playground.js';
 import { initGlassSupport, initHero, initMagnetic } from './hero.js';
 import { initHeader } from './header.js';
@@ -15,7 +16,7 @@ import { initHeroFx, initHeadline } from './fx.js';
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
-const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+mountMotionToggle();
 document.documentElement.classList.add('js');
 
 initGlassSupport();
