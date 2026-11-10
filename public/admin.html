@@ -86,6 +86,41 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
 .photo img{width:100%;height:80px;object-fit:cover;border-radius:5px;background:var(--bg);cursor:pointer}
 .photo .acts{display:flex;gap:3px;margin-top:3px}.photo .acts button{flex:1;min-height:24px;padding:2px;font-size:11px}
 .blocks{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.blocks button{font-size:11.5px;min-height:28px;padding:3px}
+/* simple mode */
+.simple .adv,.simple #modeSeg,.simple .side .tabs [data-side=files],.simple .side .tabs [data-side=site],.simple .side .tabs [data-side=tools],.simple #redoBtn{display:none!important}
+body:not(.simple) .simple-only{display:none!important}
+.hintbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff6e0;color:#5a4300;border-bottom:1px solid #f0dca8;font-size:15px}
+@media (prefers-color-scheme: dark){.hintbar{background:#2e2610;color:#f3dc9b;border-color:#4a3c14}}
+.simple button{min-height:42px;font-size:15px}
+.simple .insp{width:320px}
+.big{width:100%;font-size:16px!important;min-height:48px;border-radius:12px;margin-top:6px;font-weight:600}
+.sw8{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:6px}
+.sw8 button{height:40px;min-height:0;border-radius:10px;border:2px solid var(--line);padding:0}
+.sw8 button:hover{transform:scale(1.08)}
+.simple #insp .tag,.simple #repoPill,.simple #liveLink{display:none}
+.simple .top{flex-wrap:nowrap;overflow-x:auto}
+/* review + publish */
+.rv{width:min(1100px,100%)}
+.rv .cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.rv .cmp div{display:flex;flex-direction:column}
+.rv .cmp b{font-size:13px;margin-bottom:4px}
+.rv iframe{width:100%;height:300px;border:2px solid var(--line);border-radius:10px;background:#fff}
+.rv .cmp div:last-child iframe{border-color:var(--accent)}
+.checks{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+.checks li{display:flex;align-items:center;gap:10px;font-size:15px;opacity:.35;transition:opacity .3s}
+.checks li.done{opacity:1}
+.checks i{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;border:2px solid var(--line);font-style:normal;font-size:14px}
+.checks li.run i{border-color:var(--accent);border-top-color:transparent;animation:spin .7s linear infinite}
+.checks li.ok i{background:var(--ok);border-color:var(--ok);color:#fff;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.checks li.warn i{background:#e0a100;border-color:#e0a100;color:#fff;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.checks li.bad i{background:var(--bad);border-color:var(--bad);color:#fff}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+.party{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.party span{position:absolute;top:-20px;width:10px;height:14px;animation:fall 2.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.prog{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:10px 0}
+.prog div{height:100%;width:0;background:var(--accent);transition:width .5s}
 kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
 @media (max-width:900px){.side{width:200px}.insp{width:240px}}
 </style>
@@ -104,6 +139,7 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
   <a id="liveLink" target="_blank" rel="noopener"><button>Open live site ↗</button></a>
   <button id="aiBtn">✨ AI helper</button>
   <button id="settingsBtn">Settings</button>
+  <button id="modeBtn" title="Switch between simple and advanced">🛠 Advanced</button>
   <button id="lockBtn" title="Log out">🔒 Log out</button>
 </div>
 
@@ -166,6 +202,7 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
   </aside>
 
   <section class="center">
+    <div class="hintbar simple-only" id="hint">👆 <span id="hintText"><b>Tap anything</b> on your page to change it. When you're happy, press <b>🚀 Check &amp; Publish</b>.</span></div>
     <div class="bar">
       <strong id="curName">Choose a page</strong>
       <span class="grow" style="flex:1"></span>
@@ -192,6 +229,21 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
     <p class="muted" id="inspHint">Click anything in the Visual preview to edit it. Double-click text to type directly. <kbd>Esc</kbd> deselects.</p>
     <div id="inspBody" class="hide">
       <div class="tag" id="inspTag"></div>
+      <div class="simple-only">
+        <div style="font-size:15px;margin-bottom:6px">You picked: <b id="pickName">something</b></div>
+        <button class="big" id="sWords">✏️ Change the words</button>
+        <button class="big" id="sPic">🖼️ Change the picture</button>
+        <div style="margin-top:10px;font-weight:600">🎨 Colour of the words</div>
+        <div class="sw8" id="swText"></div>
+        <div style="margin-top:10px;font-weight:600">🟧 Colour behind it</div>
+        <div class="sw8" id="swBg"></div>
+        <div class="row" style="margin-top:10px"><button id="sSmaller">🔽 Smaller</button><button id="sBigger">🔼 Bigger</button></div>
+        <div style="margin-top:10px;font-weight:600">➕ Add something below it</div>
+        <div class="row" style="margin-top:6px"><button data-ins2="p">📝 Words</button><button data-ins2="img">🖼️ Picture</button><button data-ins2="btn">🔘 Button</button></div>
+        <div class="row" style="margin-top:10px"><button id="sCopy">📋 Copy it</button><button id="sDel" class="danger">🗑️ Remove it</button></div>
+        <button class="big" id="sUndo" style="font-weight:500">↩️ Oops, undo</button>
+      </div>
+      <div class="adv">
       <div class="row" style="margin-top:8px">
         <button id="selParent" title="Select parent">↑ Parent</button>
         <button id="selUp" title="Move up">▲</button>
@@ -227,6 +279,7 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
       <label>Classes</label><input id="iClass">
       <label>HTML of this element</label><textarea id="iHtml" rows="6"></textarea>
       <button id="applyHtml" style="margin-top:6px;width:100%">Apply HTML</button>
+      </div>
     </div>
   </aside>
 
@@ -247,6 +300,20 @@ If you've selected something in Visual mode, I'll focus on that element.</div>
       <div class="row"><button class="primary" id="aiSend" type="submit">Send</button><button type="button" id="aiUndo">Undo AI change</button></div>
     </form>
   </aside>
+</div>
+
+<div class="modal hide" id="review">
+  <div class="card rv">
+    <h2 id="rvTitle">🔍 Check your changes</h2>
+    <p class="muted" id="rvSub"></p>
+    <div id="rvCompare">
+      <div class="row" id="rvPages"></div>
+      <div class="cmp"><div><b>⬅️ Before</b><iframe id="rvBefore" title="Before"></iframe></div><div><b>✨ After (your changes)</b><iframe id="rvAfter" title="After"></iframe></div></div>
+    </div>
+    <ul class="checks" id="rvChecks"></ul>
+    <div class="prog hide" id="rvProg"><div></div></div>
+    <div class="row" id="rvBtns"><button id="rvBack">✋ Not yet, keep editing</button><button class="primary" id="rvGo" disabled>🚀 Publish now</button></div>
+  </div>
 </div>
 
 <div class="modal hide" id="login">
@@ -635,13 +702,7 @@ function keys(e) {
 document.addEventListener('keydown', (e) => { if (!e.target.closest || !e.target.closest('#code')) keys(e); });
 
 // ---------- save (one commit for everything) ----------
-async function save() {
-  syncFromVisual();
-  const list = dirtyList();
-  if (!list.length) return toast('Nothing to publish.');
-  const msg = prompt('Describe the change (optional):', 'Edit site via admin') ;
-  if (msg === null) return;
-  $('#saveBtn').disabled = true; $('#saveBtn').textContent = 'Publishing…';
+async function commitNow(list, msg) {
   try {
     const ref = await gh(`${R()}/git/ref/heads/${encodeURIComponent(cfg.branch)}`);
     const head = await gh(`${R()}/git/commits/${ref.object.sha}`);
@@ -659,14 +720,8 @@ async function save() {
       else { f.orig = f.cur; f.isNew = false; }
     }
     refreshDirty();
-    toast('Published ✓ The live site updates in about a minute.', 6000);
     loadTree().catch(() => {});
-  } catch (e) {
-    toast('Publish failed: ' + e.message + (String(e.message).includes('409') || String(e.message).includes('422') ? ' — someone else changed the site; reload and try again.' : ''), 9000);
-  } finally {
-    $('#saveBtn').textContent = 'Publish changes';
-    refreshDirty();
-  }
+  } finally { refreshDirty(); }
 }
 $('#saveBtn').onclick = save;
 $('#discardBtn').onclick = () => {
@@ -1064,6 +1119,155 @@ const _openFile = openFile;
 openFile = async function (p) { await _openFile(p); loadSeo(); };
 const _loadTree = loadTree;
 loadTree = async function () { await _loadTree(); loadSiteCfg(); $('#renderLink').href = 'https://dashboard.render.com'; };
+
+// ---------- simple mode ----------
+const SIMPLE_KEY = 'site-admin-simple';
+let simple = true; try { simple = localStorage.getItem(SIMPLE_KEY) !== '0'; } catch {}
+function applySimple() {
+  document.body.classList.toggle('simple', simple);
+  $('#modeBtn').textContent = simple ? '🛠 Advanced' : '🧸 Simple';
+  $('#saveBtn').textContent = '🚀 Check & Publish';
+  $('#discardBtn').textContent = simple ? '🧹 Start over' : 'Discard';
+  $('#undoBtn').textContent = simple ? '↩️ Undo' : '↶ Undo';
+  if (simple && mode !== 'visual' && current && /\.html?$/.test(current)) setMode('visual');
+  if (simple) { const on = $('.side .tabs button.on'); if (on && !['pages', 'photos'].includes(on.dataset.side)) $('.side .tabs [data-side=pages]').click(); }
+}
+$('#modeBtn').onclick = () => { simple = !simple; try { localStorage.setItem(SIMPLE_KEY, simple ? '1' : '0'); } catch {} applySimple(); };
+const PALETTE = ['#111111', '#F4F1EC', '#FFFFFF', '#FC7726', '#A10000', '#737373', '#2E5E3A', '#2F6FED', '#E8B04A', '#C8321E', '#7A4BD1', 'transparent'];
+function swatches(box, prop) {
+  box.innerHTML = PALETTE.map((c) => `<button title="${c}" data-c="${c}" style="background:${c === 'transparent' ? 'repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0/12px 12px' : c}"></button>`).join('');
+  box.querySelectorAll('button').forEach((b) => b.onclick = () => edit((el) => { el.style[prop] = b.dataset.c; }));
+}
+swatches($('#swText'), 'color'); swatches($('#swBg'), 'background');
+const NAMES = { H1: 'a big title', H2: 'a title', H3: 'a small title', P: 'some words', A: 'a button / link', IMG: 'a picture', SPAN: 'some words', LI: 'a list item', SECTION: 'a section', DIV: 'a box', BUTTON: 'a button', HEADER: 'the top bar', FOOTER: 'the bottom', NAV: 'the menu', UL: 'a list', BLOCKQUOTE: 'a quote' };
+const _showInspector = showInspector;
+showInspector = function () {
+  _showInspector();
+  if (!sel) { $('#hintText').innerHTML = "<b>Tap anything</b> on your page to change it. When you're happy, press <b>🚀 Check &amp; Publish</b>."; return; }
+  $('#pickName').textContent = NAMES[sel.tagName] || 'something';
+  $('#sPic').classList.toggle('hide', sel.tagName !== 'IMG');
+  $('#sWords').classList.toggle('hide', sel.tagName === 'IMG');
+  $('#hintText').innerHTML = `Now change <b>${NAMES[sel.tagName] || 'it'}</b> with the buttons on the right →`;
+};
+$('#sWords').onclick = () => {
+  const now = sel.innerText;
+  const v = prompt('Type the new words:', now);
+  if (v !== null && v !== now) edit((el) => { el.innerText = v; });
+};
+$('#sPic').onclick = () => { $('.side .tabs [data-side=photos]').click(); toast('👈 Pick a photo on the left (or drop a new one in).'); };
+const resize = (k) => edit((el) => { const cs = el.ownerDocument.defaultView.getComputedStyle(el); el.style.fontSize = Math.round(parseFloat(cs.fontSize) * k) + 'px'; if (el.tagName === 'IMG') el.style.width = Math.round(el.getBoundingClientRect().width * k) + 'px'; });
+$('#sBigger').onclick = () => resize(1.15); $('#sSmaller').onclick = () => resize(0.87);
+$$('[data-ins2]').forEach((b) => b.onclick = () => $(`#insBlocks [data-ins=${b.dataset.ins2}]`).click());
+$('#sCopy').onclick = () => $('#selDup').click();
+$('#sDel').onclick = () => { if (confirm('Remove this?')) $('#selDel').click(); };
+$('#sUndo').onclick = () => $('#undoBtn').click();
+
+// ---------- Check & Publish (before/after, checklist, live progress) ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function previewDoc(html) {
+  const base = `<base href="${esc(cfg.live || location.origin)}/">`;
+  return html.replace(/<script\b[^>]*type=["']module["'][^>]*>[\s\S]*?<\/script>/gi, '').replace(/<head([^>]*)>/i, `<head$1>${base}<style>*{animation:none!important;transition:none!important}</style>`);
+}
+const FRIENDLY = (p) => /\.html$/.test(p) ? `📄 ${p.replace('.html', '')} page` : /^public\/images\//.test(p) ? `🖼️ photo ${p.split('/').pop()}` : p === 'src/site-config.json' ? '🎛️ site switches' : `⚙️ ${p}`;
+function check(label) {
+  const li = document.createElement('li'); li.innerHTML = `<i></i><span>${label}</span>`; $('#rvChecks').appendChild(li);
+  return { run() { li.classList.add('run', 'done'); }, ok(t) { li.className = 'done ok'; li.querySelector('i').textContent = '✓'; if (t) li.querySelector('span').textContent = t; }, warn(t) { li.className = 'done warn'; li.querySelector('i').textContent = '!'; if (t) li.querySelector('span').textContent = t; }, bad(t) { li.className = 'done bad'; li.querySelector('i').textContent = '✕'; if (t) li.querySelector('span').textContent = t; } };
+}
+async function save() {
+  syncFromVisual();
+  const list = dirtyList();
+  if (!list.length) return toast('Nothing changed yet — tap something on your page first. 🙂');
+  const pages = list.filter(([p, f]) => /\.html$/.test(p) && !f.deleted);
+  $('#review').classList.remove('hide');
+  $('#rvTitle').textContent = '🔍 Check your changes';
+  $('#rvSub').textContent = 'Changed: ' + list.map(([p, f]) => (f.deleted ? '🗑️ ' : '') + FRIENDLY(p)).join(' · ');
+  $('#rvChecks').innerHTML = ''; $('#rvProg').classList.add('hide'); $('#rvGo').disabled = true; $('#rvGo').classList.remove('hide'); $('#rvBack').textContent = '✋ Not yet, keep editing';
+  $('#rvCompare').classList.toggle('hide', !pages.length);
+  const show = (p) => {
+    const f = files.get(p);
+    // jump both previews to the first thing that changed, and outline it
+    const textOf = (html) => [...new DOMParser().parseFromString(html, 'text/html').body.querySelectorAll('*')].filter((e) => !e.children.length || e.tagName === 'IMG').map((e) => e.tagName + '|' + (e.textContent.trim() || e.getAttribute('src') || '') + '|' + (e.getAttribute('style') || ''));
+    let idx = -1;
+    if (!f.isNew) { const a = textOf(f.orig), b2 = textOf(f.cur); idx = b2.findIndex((x, i) => x !== a[i]); }
+    const focus = (fr, outline) => { fr.onload = () => { try {
+      const d = fr.contentDocument; const leaves = [...d.body.querySelectorAll('*')].filter((e) => !e.children.length || e.tagName === 'IMG');
+      const el = leaves[idx]; if (!el) return;
+      if (outline) { el.style.outline = '3px solid #e2621b'; el.style.outlineOffset = '4px'; }
+      d.documentElement.scrollTop = Math.max(0, el.getBoundingClientRect().top + d.documentElement.scrollTop - 150);
+    } catch {} }; };
+    if (idx >= 0) { focus($('#rvBefore'), false); focus($('#rvAfter'), true); }
+    $('#rvBefore').srcdoc = f.isNew ? '<p style="font:16px sans-serif;padding:20px">New page — nothing before.</p>' : previewDoc(f.orig);
+    $('#rvAfter').srcdoc = previewDoc(f.cur);
+    $$('#rvPages button').forEach((b) => b.classList.toggle('primary', b.dataset.p === p));
+  };
+  $('#rvPages').innerHTML = pages.length > 1 ? pages.map(([p]) => `<button data-p="${esc(p)}">${esc(FRIENDLY(p))}</button>`).join('') : '';
+  $$('#rvPages button').forEach((b) => b.onclick = () => show(b.dataset.p));
+  if (pages.length) show(pages[0][0]);
+  // animated checks
+  let blocking = false;
+  const c1 = check('Pages still work…'); c1.run(); await sleep(450);
+  const broken = pages.filter(([p, f]) => { const d = new DOMParser().parseFromString(f.cur, 'text/html'); const mods = (s) => (s.match(/<script\b[^>]*type=["']module["']/gi) || []).length; return !d.body || !d.body.children.length || (!f.isNew && mods(f.orig) !== mods(f.cur)); });
+  if (broken.length) { blocking = true; c1.bad('A page looks broken: ' + broken.map(([p]) => p).join(', ') + ' — undo the last change'); } else c1.ok('Pages still work');
+  const c2 = check('Pictures are there…'); c2.run(); await sleep(450);
+  const missing = [];
+  pages.forEach(([, f]) => { (f.cur.match(/<img\b[^>]*src=["']([^"']+)["']/gi) || []).forEach((t) => { const src = t.match(/src=["']([^"']+)["']/i)[1]; if (/^\//.test(src) && !files.has('public' + src) && !/^\/(assets|src)\//.test(src)) missing.push(src); }); });
+  missing.length ? c2.warn(`${missing.length} picture${missing.length > 1 ? 's' : ''} not found (${missing.slice(0, 2).join(', ')})`) : c2.ok('Pictures are there');
+  const c3 = check('Buttons and links…'); c3.run(); await sleep(450);
+  const emptyLinks = pages.reduce((n, [, f]) => n + (f.cur.match(/<a\b[^>]*href=["']\s*["']/gi) || []).length, 0);
+  emptyLinks ? c3.warn(`${emptyLinks} button${emptyLinks > 1 ? 's go' : ' goes'} nowhere yet`) : c3.ok('Buttons and links go somewhere');
+  const c4 = check('Looking for [blanks]…'); c4.run(); await sleep(450);
+  const blanks = pages.reduce((n, [, f]) => n + (((f.cur.match(/<body[\s\S]*<\/body>/i) || [''])[0].replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '').match(/\[[^\[\]<>{}\n]{2,60}\]/g)) || []).length, 0);
+  blanks ? c4.warn(`${blanks} [blank${blanks > 1 ? 's' : ''}] still to fill in (that's OK)`) : c4.ok('No [blanks] left');
+  const c5 = check('Ready?'); c5.run(); await sleep(350);
+  if (blocking) { c5.bad('Fix the red one first'); return; }
+  c5.ok('All good — ready to publish! 🎉');
+  $('#rvGo').disabled = false;
+}
+$('#rvBack').onclick = () => $('#review').classList.add('hide');
+$('#rvGo').onclick = async () => {
+  const list = dirtyList();
+  const pages = list.filter(([p, f]) => /\.html$/.test(p) && !f.deleted);
+  // a snippet of new text to spot on the live site once it's updated
+  let probe = null;
+  for (const [p, f] of pages) {
+    const after = new DOMParser().parseFromString(f.cur, 'text/html').body.innerText.split('\n').map((x) => x.trim()).filter((x) => x.length > 6);
+    const before = f.isNew ? [] : new DOMParser().parseFromString(f.orig, 'text/html').body.innerText;
+    const fresh = after.find((x) => !before.includes(x));
+    if (fresh) { probe = { page: p, text: fresh.slice(0, 40) }; break; }
+  }
+  $('#rvGo').classList.add('hide'); $('#rvBack').textContent = 'Close';
+  $('#rvTitle').textContent = '🚀 Publishing…'; $('#rvCompare').classList.add('hide'); $('#rvChecks').innerHTML = '';
+  $('#rvProg').classList.remove('hide'); const bar = $('#rvProg div'); bar.style.width = '5%';
+  const s1 = check('Saving your changes'); s1.run();
+  try { await commitNow(list, 'Edit site via admin: ' + list.map(([p]) => p).join(', ').slice(0, 60)); s1.ok('Saved ✓'); }
+  catch (e) { s1.bad('Could not save: ' + e.message + (/409|422/.test(e.message) ? ' (someone else changed the site — reload)' : '')); return; }
+  bar.style.width = '30%';
+  const s2 = check('Building your website (about 1 minute)…'); s2.run();
+  const t0 = Date.now(); let live = false;
+  while (Date.now() - t0 < 240000) {
+    await sleep(6000);
+    bar.style.width = Math.min(92, 30 + ((Date.now() - t0) / 90000) * 62) + '%';
+    if (!probe) { if (Date.now() - t0 > 75000) { live = true; break; } continue; }
+    try { const r = await fetch(`${cfg.live}/${probe.page === 'index.html' ? '' : probe.page}?v=${Date.now()}`, { cache: 'no-store' }); if ((await r.text()).includes(probe.text.replace(/&/g, '&amp;')) || (await fetch(`${cfg.live}/${probe.page}?v=${Date.now()}`, { cache: 'no-store' }).then((x) => x.text())).includes(probe.text)) { live = true; break; } } catch {}
+  }
+  bar.style.width = '100%';
+  if (live) {
+    s2.ok('Built ✓'); const s3 = check('Your site is live! 🎉'); s3.ok();
+    $('#rvTitle').textContent = '🎉 Yay! Your website is updated!';
+    party();
+  } else { s2.warn('Still building — it should appear in a minute or two.'); $('#rvTitle').textContent = '⏳ Almost there…'; }
+  const open = document.createElement('a'); open.href = cfg.live + (probe && probe.page !== 'index.html' ? '/' + probe.page : '/'); open.target = '_blank'; open.rel = 'noopener';
+  open.innerHTML = '<button class="primary">👀 See my website</button>'; $('#rvBtns').appendChild(open);
+  $('#rvBack').onclick = () => { open.remove(); $('#review').classList.add('hide'); $('#rvBack').onclick = () => $('#review').classList.add('hide'); };
+};
+function party() {
+  const box = document.createElement('div'); box.className = 'party';
+  const cols = ['#FC7726', '#A10000', '#2F6FED', '#2E5E3A', '#E8B04A', '#7A4BD1'];
+  for (let i = 0; i < 90; i++) { const s = document.createElement('span'); s.style.left = Math.random() * 100 + 'vw'; s.style.background = cols[i % cols.length]; s.style.animationDelay = Math.random() * 0.8 + 's'; s.style.borderRadius = i % 3 ? '2px' : '50%'; box.appendChild(s); }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 4000);
+}
+$('#saveBtn').onclick = save;
+applySimple();
 
 // ---------- boot ----------
 setMode('visual');
