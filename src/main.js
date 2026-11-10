@@ -8,7 +8,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import Lenis from 'lenis';
-import { reduce, mountMotionToggle } from './motion.js';
+import { reduce, mountMotionToggle, mountAnnouncement, config as C } from './motion.js';
 import { initPlayground } from './playground.js';
 import { initGlassSupport, initHero, initMagnetic } from './hero.js';
 import { initHeader } from './header.js';
@@ -16,25 +16,30 @@ import { initHeroFx, initHeadline } from './fx.js';
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
+mountAnnouncement();
 mountMotionToggle();
 document.documentElement.classList.add('js');
 
 initGlassSupport();
 const hero = initHero({ reduce });
-initPlayground(document.getElementById('playground'), { reduce });
+const pg = document.getElementById('playground');
+if (C.footerGame !== false) initPlayground(pg, { reduce });
+else if (pg) pg.style.display = 'none';
 
 if (!reduce) {
-  initMagnetic(gsap);
-  initHeroFx({ gsap, hero, reduce });
+  if (C.cursorEffects !== false) {
+    initMagnetic(gsap);
+    initHeroFx({ gsap, hero, reduce });
+  }
 
   // ---------- Lenis smooth scroll, driven by GSAP's ticker ----------
-  const lenis = new Lenis({ anchors: { offset: -96 }, lerp: 0.1 });
+  const lenis = new Lenis(C.smoothScroll === false ? { anchors: { offset: -96 }, lerp: 1, smoothWheel: false } : { anchors: { offset: -96 }, lerp: 0.1 });
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((t) => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
 
   // ---------- Header physics (stripe, logo shapes, glass bar, menu links) ----------
-  initHeader({ gsap, lenis, reduce });
+  if (C.headerAnimations !== false) initHeader({ gsap, lenis, reduce });
 
   // ---------- Hero entrance ----------
   const top = document.getElementById('top');
@@ -44,7 +49,7 @@ if (!reduce) {
   const construct = document.getElementById('construct');
   const hLine = top.querySelector(':scope > [aria-hidden="true"][style*="top: 50%"]');
   const vLine = top.querySelector(':scope > [aria-hidden="true"][style*="left: 58%"]');
-  document.fonts.ready.then(() => {
+  if (C.heroAnimations !== false) document.fonts.ready.then(() => {
     const split = SplitText.create(h1, { type: 'words,chars', mask: 'words', wordsClass: 'x-word' });
     gsap.timeline({ defaults: { ease: 'power4.out' } })
       .from(split.chars, { yPercent: 120, rotate: 10, duration: 1.1, stagger: 0.03 })
@@ -64,7 +69,7 @@ if (!reduce) {
   });
 
   // ---------- Section reveals ----------
-  gsap.utils.toArray('.x-reveal').forEach((el) => {
+  if (C.scrollReveals !== false) gsap.utils.toArray('.x-reveal').forEach((el) => {
     gsap.from(el, {
       y: 80, autoAlpha: 0, duration: 1.1, ease: 'power3.out',
       scrollTrigger: { trigger: el, start: 'top 88%' },

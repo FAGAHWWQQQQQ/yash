@@ -2,7 +2,10 @@
 // Default follows the OS "reduce motion" setting; the Motion button overrides it
 // and remembers the choice (localStorage). The inline <head> script adds .x-still
 // before first paint so CSS animations obey the same choice.
+import C from './site-config.json';
+
 const KEY = 'xalor-motion';
+export const config = C;
 
 function stored() {
   try { return localStorage.getItem(KEY); } catch { return null; }
@@ -11,6 +14,8 @@ function stored() {
 export const reduce = (() => {
   const s = stored();
   if (s) return s === 'off';
+  if (C.defaultMotion === 'on') return false;
+  if (C.defaultMotion === 'off') return true;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 })();
 
@@ -23,7 +28,19 @@ const CSS = `
 .x-motion:focus-visible{outline:2px solid #FC7726;outline-offset:3px}
 `;
 
+// optional announcement strip at the very top (Admin → Site → Announcement)
+export function mountAnnouncement() {
+  const a = C.announcement;
+  if (!a || !a.on || !a.text) return;
+  const bar = document.createElement(a.link ? 'a' : 'div');
+  if (a.link) bar.href = a.link;
+  bar.textContent = a.text;
+  bar.style.cssText = 'display:block;position:relative;z-index:95;padding:9px 16px;text-align:center;background:#111;color:#F4F1EC;font:500 12px system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.08em;text-decoration:none';
+  document.body.prepend(bar);
+}
+
 export function mountMotionToggle() {
+  if (C.motionButton === false) return;
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);

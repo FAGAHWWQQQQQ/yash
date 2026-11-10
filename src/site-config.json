@@ -1,0 +1,11 @@
+{
+  "defaultMotion": "auto",
+  "motionButton": true,
+  "smoothScroll": true,
+  "headerAnimations": true,
+  "heroAnimations": true,
+  "cursorEffects": true,
+  "scrollReveals": true,
+  "footerGame": true,
+  "announcement": { "on": false, "text": "Now booking projects for next month", "link": "#contact" }
+}
