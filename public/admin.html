@@ -64,6 +64,15 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
 .img-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .img-grid div{border:1px solid var(--line);border-radius:8px;padding:4px;font-size:11px;word-break:break-all;cursor:pointer}
 .img-grid img{width:100%;height:70px;object-fit:cover;border-radius:5px;background:var(--bg)}
+.ai{width:340px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.ai .log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.msg{padding:8px 10px;border-radius:10px;white-space:pre-wrap;font-size:13px;line-height:1.45}
+.msg.me{background:var(--accent);color:var(--accent-ink);align-self:flex-end;max-width:90%}
+.msg.bot{background:var(--bg);border:1px solid var(--line);max-width:95%}
+.msg.err{border-color:var(--bad);color:var(--bad)}
+.ai form{border-top:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:6px}
+.ai .chips{display:flex;flex-wrap:wrap;gap:4px}
+.ai .chips button{font-size:11.5px;min-height:26px;padding:3px 8px}
 kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
 @media (max-width:900px){.side{width:200px}.insp{width:240px}}
 </style>
@@ -80,6 +89,7 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
   <button id="discardBtn">Discard</button>
   <button class="primary" id="saveBtn" title="Ctrl+S">Publish changes</button>
   <a id="liveLink" target="_blank" rel="noopener"><button>Open live site ↗</button></a>
+  <button id="aiBtn">✨ AI helper</button>
   <button id="settingsBtn">Settings</button>
 </div>
 
@@ -168,6 +178,24 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
       <button id="applyHtml" style="margin-top:6px;width:100%">Apply HTML</button>
     </div>
   </aside>
+
+  <aside class="ai hide" id="aiPanel">
+    <div class="bar"><strong>✨ AI helper</strong><span style="flex:1"></span><span class="pill" id="aiWho"></span><button id="aiClose" title="Close">✕</button></div>
+    <div class="log" id="aiLog">
+      <div class="msg bot">Tell me what to change on the page you have open — I'll edit it for you. You'll see the result in the preview; nothing goes live until you press <b>Publish changes</b> (and <b>Undo</b> works).
+
+If you've selected something in Visual mode, I'll focus on that element.</div>
+    </div>
+    <form id="aiForm">
+      <div class="chips">
+        <button type="button" data-q="Fill every [placeholder] on this page with sensible example text">Fill placeholders</button>
+        <button type="button" data-q="Improve the wording of the text on this page — clearer, warmer, shorter">Polish text</button>
+        <button type="button" data-q="Check this page for broken HTML, accessibility and mobile issues, and fix them">Fix issues</button>
+      </div>
+      <textarea id="aiIn" rows="3" placeholder="e.g. Make the hero title bigger and change the button text to “View projects”"></textarea>
+      <div class="row"><button class="primary" id="aiSend" type="submit">Send</button><button type="button" id="aiUndo">Undo AI change</button></div>
+    </form>
+  </aside>
 </div>
 
 <div class="modal hide" id="setup">
@@ -183,6 +211,13 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
       <li>Permissions → Repository → <b>Contents: Read and write</b>. Generate, copy, paste above.</li>
     </ol>
     <p class="muted">The token is kept only in this browser (you can sign out in Settings). Never share it.</p>
+    <h2 style="margin-top:18px">AI helper (optional)</h2>
+    <div class="row">
+      <div><label>AI provider</label><select id="sAiProv"><option value="gemini">Google Gemini (free tier)</option><option value="claude">Claude by Anthropic (paid, best)</option></select></div>
+      <div><label>Model</label><input id="sAiModel" placeholder="auto"></div>
+    </div>
+    <label>AI API key</label><input id="sAiKey" type="password" autocomplete="off" placeholder="paste key">
+    <p class="muted" id="sAiHelp"></p>
     <div class="row" style="margin-top:10px"><button class="primary" id="sSave">Connect</button><button id="sSignout" class="danger">Sign out (forget token)</button></div>
     <p id="sMsg" class="muted"></p>
   </div>
@@ -235,6 +270,7 @@ function openSetup() {
   $('#sBranch').value = cfg.branch || 'main';
   $('#sLive').value = cfg.live || 'https://xalor-site.onrender.com';
   $('#sToken').value = '';
+  $('#sAiProv').value = cfg.aiProv || 'gemini'; $('#sAiModel').value = cfg.aiModel || ''; $('#sAiKey').value = ''; $('#sAiKey').placeholder = cfg.aiKey ? '•••••••• (saved — leave empty to keep)' : 'paste key'; aiHelp();
   $('#sToken').placeholder = cfg.token ? '•••••••• (saved — leave empty to keep)' : 'github_pat_…';
   $('#setup').classList.remove('hide');
 }
@@ -243,6 +279,8 @@ $('#sSave').onclick = async () => {
   cfg.repo = $('#sRepo').value.trim(); cfg.branch = $('#sBranch').value.trim() || 'main';
   cfg.live = $('#sLive').value.trim().replace(/\/$/, '');
   if ($('#sToken').value.trim()) cfg.token = $('#sToken').value.trim();
+  cfg.aiProv = $('#sAiProv').value; cfg.aiModel = $('#sAiModel').value.trim();
+  if ($('#sAiKey').value.trim()) cfg.aiKey = $('#sAiKey').value.trim();
   $('#sMsg').textContent = 'Connecting…';
   try {
     await gh(R());
@@ -251,7 +289,7 @@ $('#sSave').onclick = async () => {
     await loadTree();
   } catch (e) { $('#sMsg').textContent = 'Could not connect: ' + e.message; }
 };
-$('#sSignout').onclick = () => { delete cfg.token; try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch {} ; location.reload(); };
+$('#sSignout').onclick = () => { delete cfg.token; delete cfg.aiKey; try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch {} ; location.reload(); };
 
 // ---------- tree ----------
 async function loadTree() {
@@ -654,6 +692,91 @@ $('#imgUp').onchange = async (e) => {
   e.target.value = '';
   refreshDirty(); renderImages();
   toast('Images added. Publish to upload them.');
+};
+
+// ---------- AI helper ----------
+const AI_DEFAULT = { gemini: 'gemini-2.5-flash', claude: 'claude-sonnet-5-5' };
+function aiHelp() {
+  $('#sAiHelp').innerHTML = $('#sAiProv').value === 'gemini'
+    ? 'Free: get a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio → Get API key</a>. Free-tier usage has daily limits.'
+    : 'Paid per use: get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Anthropic Console → API keys</a> (add a little credit first).';
+}
+$('#sAiProv').onchange = aiHelp;
+const aiLog = (text, cls) => { const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text; $('#aiLog').appendChild(d); $('#aiLog').scrollTop = 1e9; return d; };
+$('#aiBtn').onclick = () => {
+  const open = $('#aiPanel').classList.toggle('hide') === false;
+  $('#aiWho').textContent = (cfg.aiProv === 'claude' ? 'Claude' : 'Gemini') + (cfg.aiKey ? '' : ' · no key');
+  if (open && !cfg.aiKey) { openSetup(); toast('Add an AI key in Settings first (Gemini has a free tier).', 6000); }
+};
+$('#aiClose').onclick = () => $('#aiPanel').classList.add('hide');
+$$('#aiForm [data-q]').forEach((b) => b.onclick = () => { $('#aiIn').value = b.dataset.q; $('#aiForm').requestSubmit(); });
+$('#aiIn').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#aiForm').requestSubmit(); } });
+let aiBackup = null;
+const AI_SYSTEM = `You are a website editing assistant inside a site admin panel. The user describes a change; you edit the FILE given to you.
+Reply with ONLY a JSON object, no prose around it:
+{"reply":"one or two friendly sentences about what you changed (or a question if unclear)","edits":[{"find":"exact text copied from the file","replace":"new text"}]}
+Rules: each "find" must be copied EXACTLY from the file (whitespace included) and be long enough to be unique. Keep edits minimal; keep the existing style, classes and scripts. Never remove the module <script> tags. If no change is needed, return "edits":[].`;
+async function callAI(user) {
+  const prov = cfg.aiProv || 'gemini';
+  const model = cfg.aiModel || AI_DEFAULT[prov];
+  if (prov === 'claude') {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': cfg.aiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model, max_tokens: 8000, system: AI_SYSTEM, messages: [{ role: 'user', content: user }] }),
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error?.message || r.status);
+    return j.content.map((c) => c.text || '').join('');
+  }
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.aiKey)}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYSTEM }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.3 } }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error?.message || r.status);
+  return (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+}
+$('#aiForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const q = $('#aiIn').value.trim();
+  if (!q) return;
+  if (!cfg.aiKey) { openSetup(); return; }
+  if (!current) return toast('Open a page first.');
+  const f = files.get(current);
+  if (f.binary) return toast('Open a text file first.');
+  syncFromVisual();
+  aiLog(q, 'me'); $('#aiIn').value = '';
+  const wait = aiLog('Thinking…', 'bot');
+  $('#aiSend').disabled = true;
+  try {
+    const focus = sel ? `\nThe user has SELECTED this element (focus on it if relevant):\n${cleanClone(sel).outerHTML.slice(0, 4000)}\n` : '';
+    const prompt = `FILE: ${current}\n-----\n${f.cur}\n-----\n${focus}\nOther files in the site: ${[...files.keys()].filter((p) => !files.get(p).deleted).join(', ')}\n\nREQUEST: ${q}`;
+    const raw = await callAI(prompt);
+    const m = raw.match(/\{[\s\S]*\}/);
+    const out = JSON.parse(m ? m[0] : raw);
+    let txt = f.cur, ok = 0, miss = 0;
+    (out.edits || []).forEach((ed) => {
+      if (ed.find && txt.includes(ed.find)) { txt = txt.replace(ed.find, ed.replace ?? ''); ok++; } else miss++;
+    });
+    wait.textContent = (out.reply || 'Done.') + (ok ? `\n\n✓ ${ok} change${ok > 1 ? 's' : ''} applied — check the preview, then Publish.` : '') + (miss ? `\n⚠ ${miss} change${miss > 1 ? 's' : ''} couldn't be matched; try rephrasing.` : '');
+    if (ok) {
+      snapshot();
+      aiBackup = { path: current, text: f.cur };
+      f.cur = txt; setEditorValue(txt, current); refreshDirty();
+      if (mode !== 'code' && /\.html?$/.test(current)) renderVisual();
+      sel = null; showInspector();
+    }
+  } catch (err) {
+    wait.classList.add('err');
+    wait.textContent = 'AI error: ' + err.message + (String(err.message).match(/key|auth|401|403|permission/i) ? '\nCheck your AI key in Settings.' : '');
+  } finally { $('#aiSend').disabled = false; }
+};
+$('#aiUndo').onclick = () => {
+  if (!aiBackup) return toast('No AI change to undo.');
+  const f = files.get(aiBackup.path);
+  if (f) { f.cur = aiBackup.text; if (current === aiBackup.path) { setEditorValue(f.cur, current); if (mode !== 'code') renderVisual(); } refreshDirty(); }
+  aiBackup = null; toast('AI change undone.');
 };
 
 // ---------- boot ----------
