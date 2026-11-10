@@ -232,7 +232,7 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
       <div class="simple-only">
         <div style="font-size:15px;margin-bottom:6px">You picked: <b id="pickName">something</b></div>
         <button class="big" id="sWords">✏️ Change the words</button>
-        <button class="big" id="sPic">🖼️ Change the picture</button>
+        <button class="big" id="sPic">🖼️ Put a photo here</button>
         <div style="margin-top:10px;font-weight:600">🎨 Colour of the words</div>
         <div class="sw8" id="swText"></div>
         <div style="margin-top:10px;font-weight:600">🟧 Colour behind it</div>
@@ -262,6 +262,7 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
       <div class="row" style="margin-top:6px"><button id="selHide">Hide on phones</button><button id="selShow">Show again</button></div>
       <div id="fText"><label>Text</label><textarea id="iText" rows="3"></textarea></div>
       <div id="fHref"><label>Link (href)</label><input id="iHref"></div>
+      <button id="aPic" style="width:100%;margin-top:8px">🖼️ Put a photo here…</button>
       <div id="fSrc"><label>Image (src)</label><input id="iSrc"><label>Alt text</label><input id="iAlt"></div>
       <div class="grid2">
         <div><label>Text colour</label><input type="color" id="iColor"></div>
@@ -300,6 +301,18 @@ If you've selected something in Visual mode, I'll focus on that element.</div>
       <div class="row"><button class="primary" id="aiSend" type="submit">Send</button><button type="button" id="aiUndo">Undo AI change</button></div>
     </form>
   </aside>
+</div>
+
+<div class="modal hide" id="picker">
+  <div class="card" style="width:min(760px,100%)">
+    <h2>🖼️ Pick a photo</h2>
+    <p class="muted" id="pkFor">It will go on the thing you tapped.</p>
+    <div class="drop" id="pkDrop">📥 Drop a photo here, or <label style="display:inline;color:var(--accent);cursor:pointer;margin:0">choose from your computer<input type="file" id="pkUp" accept="image/*" hidden></label></div>
+    <div class="row"><input id="pkUrl" placeholder="…or paste a picture link (https://…)"><button id="pkUrlGo" style="flex:0 0 auto">Use link</button></div>
+    <input id="pkSearch" placeholder="🔎 Search your photos" style="margin-top:8px">
+    <div class="img-grid" id="pkGrid" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));margin-top:8px;max-height:45vh;overflow:auto"></div>
+    <div class="row" style="margin-top:10px"><button id="pkRemove" class="danger">Remove photo from it</button><button id="pkClose">Close</button></div>
+  </div>
 </div>
 
 <div class="modal hide" id="review">
@@ -586,9 +599,29 @@ function renderVisual() {
   fr.onload = () => wireFrame(fr.contentDocument);
   fr.srcdoc = src;
 }
+let hover = null;
+function showLocalPhotos(doc) {
+  if (!blobToPath.size) return;
+  blobToPath.forEach((path, blob) => {
+    doc.querySelectorAll('[src],[style]').forEach((x) => {
+      if (x.getAttribute('src') === path) x.setAttribute('src', blob);
+      const st = x.getAttribute('style'); if (st && st.includes(path)) x.setAttribute('style', st.split(path).join(blob));
+    });
+  });
+}
 function wireFrame(doc) {
   if (!doc) return;
-  let hover = null;
+  showLocalPhotos(doc);
+  // drag a photo from the computer straight onto anything in the page
+  doc.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); const t = e.target; if (hover) hover.removeAttribute('data-xa-hover'); hover = t; t.setAttribute && t.setAttribute('data-xa-hover', ''); } });
+  doc.addEventListener('drop', async (e) => {
+    const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith('image/'));
+    if (!f) return;
+    e.preventDefault();
+    select(e.target);
+    const path = await storePhoto(f);
+    if (path) applyPhoto(sel, path);
+  });
   doc.addEventListener('mouseover', (e) => { if (hover) hover.removeAttribute('data-xa-hover'); hover = e.target; if (hover !== doc.body) hover.setAttribute('data-xa-hover', ''); });
   doc.addEventListener('mouseout', () => { if (hover) hover.removeAttribute('data-xa-hover'); hover = null; });
   doc.addEventListener('click', (e) => {
@@ -616,9 +649,14 @@ function select(el) {
   if (sel) sel.setAttribute('data-xa-sel', '');
   showInspector();
 }
+const blobToPath = new Map(); // preview blob: URL -> real site path (for photos not published yet)
+function unblob(str) { blobToPath.forEach((path, blob) => { if (str.includes(blob)) str = str.split(blob).join(path); }); return str; }
 function cleanClone(el) {
   const c = el.cloneNode(true);
-  [c, ...c.querySelectorAll('*')].forEach((x) => { x.removeAttribute('data-xa-sel'); x.removeAttribute('data-xa-hover'); x.removeAttribute('contenteditable'); });
+  [c, ...c.querySelectorAll('*')].forEach((x) => {
+    x.removeAttribute('data-xa-sel'); x.removeAttribute('data-xa-hover'); x.removeAttribute('contenteditable');
+    if (blobToPath.size) ['src', 'style', 'srcset', 'href'].forEach((a) => { const v = x.getAttribute(a); if (v && v.includes('blob:')) x.setAttribute(a, unblob(v)); });
+  });
   return c;
 }
 const rgbToHex = (c) => { const m = c.match(/\d+/g); if (!m || (c.includes('rgba') && m[3] === '0')) return '#ffffff'; return '#' + m.slice(0, 3).map((n) => (+n).toString(16).padStart(2, '0')).join(''); };
@@ -1145,7 +1183,6 @@ showInspector = function () {
   _showInspector();
   if (!sel) { $('#hintText').innerHTML = "<b>Tap anything</b> on your page to change it. When you're happy, press <b>🚀 Check &amp; Publish</b>."; return; }
   $('#pickName').textContent = NAMES[sel.tagName] || 'something';
-  $('#sPic').classList.toggle('hide', sel.tagName !== 'IMG');
   $('#sWords').classList.toggle('hide', sel.tagName === 'IMG');
   $('#hintText').innerHTML = `Now change <b>${NAMES[sel.tagName] || 'it'}</b> with the buttons on the right →`;
 };
@@ -1268,6 +1305,90 @@ function party() {
 }
 $('#saveBtn').onclick = save;
 applySimple();
+
+// ---------- 🖼️ put a photo on anything ----------
+async function storePhoto(file, folder) {
+  if (!file || !file.type.startsWith('image/')) return null;
+  if (file.size > 20e6) { toast('That photo is over 20 MB — please pick a smaller one.'); return null; }
+  const dir = folder || (typeof photoFolder !== 'undefined' ? photoFolder : 'public/images');
+  const name = file.name.toLowerCase().replace(/[^a-z0-9.\-_]/g, '-');
+  let path = dir + '/' + name, n = 1;
+  while (files.has(path) && !files.get(path).deleted) path = dir + '/' + name.replace(/(\.\w+)$/, `-${n++}$1`);
+  const buf = new Uint8Array(await file.arrayBuffer());
+  let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  const preview = URL.createObjectURL(file);
+  files.set(path, { loaded: true, binary: true, b64: btoa(bin), isNew: true, preview });
+  const site = '/' + path.replace(/^public\//, '');
+  blobToPath.set(preview, site);
+  refreshDirty(); try { renderPhotos(); } catch {}
+  return site;
+}
+const previewFor = (site) => { for (const [blob, p] of blobToPath) if (p === site) return blob; return site; };
+// find the box a photo should fill: an <img>, or the nearest frame/card around a label like "FILM STILL"
+function photoTarget(el) {
+  if (!el) return null;
+  if (el.tagName === 'IMG') return el;
+  const inner = el.querySelector && el.querySelector('img');
+  if (inner && el.getBoundingClientRect().height < 900) return inner;
+  let t = el;
+  for (let i = 0; i < 4 && t.parentElement && t.getBoundingClientRect().height < 140 && !['BODY', 'SECTION', 'MAIN'].includes(t.parentElement.tagName); i++) t = t.parentElement;
+  return t;
+}
+function applyPhoto(el, site) {
+  const t = photoTarget(el);
+  if (!t) return toast('Tap something on the page first.');
+  snapshot();
+  const view = previewFor(site);
+  if (t.tagName === 'IMG') {
+    t.setAttribute('src', view); t.removeAttribute('srcset');
+    if (!t.getAttribute('alt')) t.setAttribute('alt', site.split('/').pop().replace(/\.\w+$/, '').replace(/[-_]/g, ' '));
+  } else {
+    t.style.backgroundImage = `url('${view}')`; t.style.backgroundSize = 'cover'; t.style.backgroundPosition = 'center'; t.style.backgroundRepeat = 'no-repeat';
+    // hide "FILM STILL" / "PHOTO" style placeholder labels inside the frame
+    const PH = /^(?=.{2,40}$)(.*\b(photo|still|portrait|image|picture|placeholder|signature dish)\b.*|\[.*\])$/i;
+    [...t.querySelectorAll('*')].forEach((x) => { if (!x.children.length && PH.test(x.textContent.trim())) x.style.display = 'none'; });
+    [t, ...t.querySelectorAll('*')].forEach((x) => [...x.childNodes].forEach((n) => {
+      if (n.nodeType === 3 && PH.test(n.textContent.trim())) { const sp = x.ownerDocument.createElement('span'); sp.setAttribute('data-photo-label', ''); sp.style.display = 'none'; sp.textContent = n.textContent; n.replaceWith(sp); }
+    }));
+  }
+  syncFromVisual(); select(t);
+  $('#picker').classList.add('hide');
+  toast('🖼️ Photo added! Press 🚀 Check & Publish when ready.');
+}
+function removePhoto(el) {
+  const t = photoTarget(el); if (!t) return;
+  snapshot();
+  if (t.tagName === 'IMG') { toast('This is a picture — choose another photo instead, or 🗑️ Remove it.'); return; }
+  t.style.backgroundImage = ''; [...t.querySelectorAll('*')].forEach((x) => { if (x.style.display === 'none' && !x.children.length) x.style.display = ''; if (x.hasAttribute('data-photo-label')) x.style.display = ''; });
+  syncFromVisual(); select(t); $('#picker').classList.add('hide');
+}
+function openPicker() {
+  if (!sel) return toast('First tap the spot on your page where the photo should go. 👆');
+  $('#pkFor').textContent = `It will go on ${(NAMES[photoTarget(sel).tagName] || 'the thing you tapped')}. Tap a photo below.`;
+  $('#pkUrl').value = ''; $('#pkSearch').value = '';
+  renderPicker(); $('#picker').classList.remove('hide');
+}
+function renderPicker() {
+  const q = $('#pkSearch').value.toLowerCase();
+  const all = [...files.keys()].filter((p) => isImg(p) && !files.get(p).deleted && p.startsWith('public/') && p.toLowerCase().includes(q)).sort();
+  $('#pkGrid').innerHTML = all.map((p) => `<div data-pk="${esc(p)}" title="${esc(p)}"><img alt="" src="${esc(files.get(p).preview || (cfg.live || '') + '/' + p.replace(/^public\//, ''))}" onerror="this.style.opacity=.2">${esc(p.replace(/^public\/images\//, ''))}</div>`).join('') || '<p class="muted">No photos yet — drop one above. 📥</p>';
+  $$('#pkGrid [data-pk]').forEach((d) => d.onclick = () => applyPhoto(sel, '/' + d.dataset.pk.replace(/^public\//, '')));
+}
+$('#sPic').onclick = openPicker; $('#aPic').onclick = openPicker;
+$('#pkClose').onclick = () => $('#picker').classList.add('hide');
+$('#pkRemove').onclick = () => removePhoto(sel);
+$('#pkSearch').oninput = renderPicker;
+$('#pkUrlGo').onclick = () => { const u = $('#pkUrl').value.trim(); if (!/^https?:\/\//.test(u)) return toast('Paste a link that starts with https://'); applyPhoto(sel, u); };
+$('#pkUp').onchange = async (e) => { const path = await storePhoto(e.target.files[0]); e.target.value = ''; if (path) applyPhoto(sel, path); };
+const pkDrop = $('#pkDrop');
+pkDrop.ondragover = (e) => { e.preventDefault(); pkDrop.classList.add('over'); };
+pkDrop.ondragleave = () => pkDrop.classList.remove('over');
+pkDrop.ondrop = async (e) => { e.preventDefault(); pkDrop.classList.remove('over'); const path = await storePhoto([...e.dataTransfer.files].find((f) => f.type.startsWith('image/'))); if (path) applyPhoto(sel, path); };
+// Photos tab: clicking a photo now uses the same smart logic
+usePhoto = function (p) { if (!sel) { navigator.clipboard?.writeText('/' + p.replace(/^public\//, '')); return toast('Tap a spot on the page first (link copied).'); } applyPhoto(sel, '/' + p.replace(/^public\//, '')); };
+// make uploads in the Photos tab show up in previews before publishing
+const _addPhotos = addPhotos;
+addPhotos = async function (list) { for (const f of list) await storePhoto(f); toast('Photos added — tap a spot and press 🖼️ Put a photo here.'); };
 
 // ---------- boot ----------
 setMode('visual');
