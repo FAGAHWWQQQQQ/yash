@@ -104,6 +104,7 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
   <a id="liveLink" target="_blank" rel="noopener"><button>Open live site ↗</button></a>
   <button id="aiBtn">✨ AI helper</button>
   <button id="settingsBtn">Settings</button>
+  <button id="lockBtn" title="Log out">🔒 Log out</button>
 </div>
 
 <div class="main">
@@ -248,6 +249,18 @@ If you've selected something in Visual mode, I'll focus on that element.</div>
   </aside>
 </div>
 
+<div class="modal hide" id="login">
+  <form class="card" id="loginForm" style="width:min(380px,100%)">
+    <h2>Site Admin login</h2>
+    <p class="muted">Enter your admin ID and password.</p>
+    <label>Admin ID</label><input id="lId" autocomplete="username" required>
+    <label>Password</label><input id="lPw" type="password" autocomplete="current-password" required>
+    <button class="primary" style="width:100%;margin-top:12px" type="submit">Log in</button>
+    <p id="lMsg" class="muted"></p>
+    <p class="muted" style="font-size:12px">Forgot it? <a href="#" id="lReset">Reset this browser</a> (you'll need to paste your GitHub token again).</p>
+  </form>
+</div>
+
 <div class="modal hide" id="setup">
   <div class="card">
     <h2>Connect to your site</h2>
@@ -261,6 +274,10 @@ If you've selected something in Visual mode, I'll focus on that element.</div>
       <li>Permissions → Repository → <b>Contents: Read and write</b>. Generate, copy, paste above.</li>
     </ol>
     <p class="muted">The token is kept only in this browser (you can sign out in Settings). Never share it.</p>
+    <h2 style="margin-top:18px">Admin login</h2>
+    <p class="muted">Your token and AI key are locked with this ID + password (encrypted in this browser only). Leave the password empty to keep your current one.</p>
+    <div class="row"><div><label>Admin ID</label><input id="sId" autocomplete="username"></div><div><label>Password (min 10 characters)</label><input id="sPw" type="password" autocomplete="new-password"></div></div>
+    <label>Repeat password</label><input id="sPw2" type="password" autocomplete="new-password">
     <h2 style="margin-top:18px">AI helper (optional)</h2>
     <div class="row">
       <div><label>AI provider</label><select id="sAiProv"><option value="gemini">Google Gemini (free tier)</option><option value="claude">Claude by Anthropic (paid, best)</option></select></div>
@@ -286,6 +303,31 @@ let cfg = {};
 try { cfg = JSON.parse(localStorage.getItem(LS) || '{}'); } catch {}
 
 // ---------- state ----------
+// ---------- login vault: secrets encrypted with the admin password (PBKDF2 + AES-GCM) ----------
+const VAULT = 'site-admin-vault';
+let session = null; // { id, pw } in memory only
+const enc = new TextEncoder(), dec = new TextDecoder();
+const u8b64 = (u) => btoa(String.fromCharCode(...u)); const b64u8 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function deriveKey(id, pw, salt) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(id.trim().toLowerCase() + '\u0000' + pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function lockSecrets(id, pw, secrets) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(id, pw, salt);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(secrets))));
+  localStorage.setItem(VAULT, JSON.stringify({ v: 1, salt: u8b64(salt), iv: u8b64(iv), ct: u8b64(ct) }));
+}
+async function unlockSecrets(id, pw) {
+  const v = JSON.parse(localStorage.getItem(VAULT));
+  const key = await deriveKey(id, pw, b64u8(v.salt));
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u8(v.iv) }, key, b64u8(v.ct));
+  return JSON.parse(dec.decode(pt));
+}
+const hasVault = () => { try { return !!localStorage.getItem(VAULT); } catch { return false; } };
+function persistCfg() { const { token, aiKey, ...pub } = cfg; try { localStorage.setItem(LS, JSON.stringify(pub)); } catch {} }
+async function persistSecrets() { if (session) await lockSecrets(session.id, session.pw, { token: cfg.token, aiKey: cfg.aiKey }); }
+
 const files = new Map();   // path -> { sha, orig, cur, loaded, deleted, binary, b64 }
 let tree = [];
 let current = null;        // open path
@@ -319,7 +361,7 @@ function openSetup() {
   $('#sRepo').value = cfg.repo || 'FAGAHWWQQQQQ/yash';
   $('#sBranch').value = cfg.branch || 'main';
   $('#sLive').value = cfg.live || 'https://xalor-site.onrender.com';
-  $('#sToken').value = '';
+  $('#sToken').value = ''; $('#sId').value = session ? session.id : ''; $('#sPw').value = ''; $('#sPw2').value = '';
   $('#sAiProv').value = cfg.aiProv || 'gemini'; $('#sAiModel').value = cfg.aiModel || ''; $('#sAiKey').value = ''; $('#sAiKey').placeholder = cfg.aiKey ? '•••••••• (saved — leave empty to keep)' : 'paste key'; aiHelp();
   $('#sToken').placeholder = cfg.token ? '•••••••• (saved — leave empty to keep)' : 'github_pat_…';
   $('#setup').classList.remove('hide');
@@ -334,12 +376,20 @@ $('#sSave').onclick = async () => {
   $('#sMsg').textContent = 'Connecting…';
   try {
     await gh(R());
-    try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch {}
+    const id = $('#sId').value.trim(), pw = $('#sPw').value;
+    if (pw || !session) {
+      if (!id) throw new Error('choose an Admin ID');
+      if (pw.length < 10) throw new Error('password must be at least 10 characters');
+      if (pw !== $('#sPw2').value) throw new Error('passwords do not match');
+      session = { id, pw };
+    }
+    await persistSecrets();
+    persistCfg();
     $('#setup').classList.add('hide');
     await loadTree();
   } catch (e) { $('#sMsg').textContent = 'Could not connect: ' + e.message; }
 };
-$('#sSignout').onclick = () => { delete cfg.token; delete cfg.aiKey; try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch {} ; location.reload(); };
+$('#sSignout').onclick = () => { if (!confirm('Forget the saved token, AI key and login on this browser?')) return; delete cfg.token; delete cfg.aiKey; try { localStorage.removeItem(VAULT); } catch {} persistCfg(); location.reload(); };
 
 // ---------- tree ----------
 async function loadTree() {
@@ -1018,8 +1068,29 @@ loadTree = async function () { await _loadTree(); loadSiteCfg(); $('#renderLink'
 // ---------- boot ----------
 setMode('visual');
 refreshDirty();
-if (cfg.token && cfg.repo) loadTree().catch((e) => { toast('Could not load: ' + e.message, 8000); openSetup(); });
-else openSetup();
+// migrate an old plain-text token: it's moved into the vault once a login is created
+const legacyToken = cfg.token;
+function startApp() { loadTree().catch((e) => { toast('Could not load: ' + e.message, 8000); openSetup(); }); }
+let fails = 0, waitUntil = 0;
+$('#loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (Date.now() < waitUntil) { $('#lMsg').textContent = `Too many tries — wait ${Math.ceil((waitUntil - Date.now()) / 1000)} s.`; return; }
+  $('#lMsg').textContent = 'Checking…';
+  try {
+    const sec = await unlockSecrets($('#lId').value, $('#lPw').value);
+    session = { id: $('#lId').value.trim(), pw: $('#lPw').value };
+    cfg.token = sec.token; cfg.aiKey = sec.aiKey;
+    $('#lPw').value = ''; $('#login').classList.add('hide'); fails = 0;
+    startApp();
+  } catch {
+    fails++; if (fails >= 5) { waitUntil = Date.now() + 30000 * (fails - 4); }
+    $('#lMsg').textContent = 'Wrong ID or password.';
+  }
+};
+$('#lReset').onclick = (e) => { e.preventDefault(); if (!confirm('Reset this browser? You will need to paste your GitHub token and create a new login.')) return; try { localStorage.removeItem(VAULT); } catch {} delete cfg.token; delete cfg.aiKey; persistCfg(); location.reload(); };
+$('#lockBtn').onclick = () => { if (dirtyList().length && !confirm('You have unpublished changes. Log out anyway?')) return; session = null; delete cfg.token; delete cfg.aiKey; location.reload(); };
+if (hasVault()) { delete cfg.token; delete cfg.aiKey; $('#login').classList.remove('hide'); setTimeout(() => $('#lId').focus(), 50); }
+else { if (legacyToken) { persistCfg(); } delete cfg.token; openSetup(); $('#sMsg').textContent = legacyToken ? 'New: create an Admin ID + password to lock your access. Paste your GitHub token again to finish.' : ''; }
 })();
 </script>
 </body>
