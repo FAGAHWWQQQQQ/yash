@@ -73,6 +73,19 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
 .ai form{border-top:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:6px}
 .ai .chips{display:flex;flex-wrap:wrap;gap:4px}
 .ai .chips button{font-size:11.5px;min-height:26px;padding:3px 8px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:13px}
+.sw small{display:block;color:var(--muted);font-size:11.5px}
+.tog{position:relative;width:40px;height:22px;flex:none;appearance:none;-webkit-appearance:none;background:var(--line);border-radius:999px;min-height:0;padding:0;border:0;cursor:pointer;transition:background .2s}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.tog:checked{background:var(--accent)}.tog:checked::after{left:21px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--muted);font-size:12.5px;margin:6px 0}
+.drop.over{border-color:var(--accent);color:var(--accent)}
+.folder{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13px}
+.folder.on{background:var(--bg);font-weight:600}
+.photo{border:1px solid var(--line);border-radius:8px;padding:4px;font-size:11px;word-break:break-all}
+.photo img{width:100%;height:80px;object-fit:cover;border-radius:5px;background:var(--bg);cursor:pointer}
+.photo .acts{display:flex;gap:3px;margin-top:3px}.photo .acts button{flex:1;min-height:24px;padding:2px;font-size:11px}
+.blocks{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.blocks button{font-size:11.5px;min-height:28px;padding:3px}
 kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
 @media (max-width:900px){.side{width:200px}.insp{width:240px}}
 </style>
@@ -98,10 +111,40 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
     <div class="tabs">
       <button data-side="pages" class="on">Pages</button>
       <button data-side="files">Files</button>
+      <button data-side="photos">Photos</button>
+      <button data-side="site">Site</button>
       <button data-side="tools">Tools</button>
     </div>
     <div class="body" id="sidePages"></div>
     <div class="body hide" id="sideFiles"></div>
+    <div class="body hide" id="sidePhotos">
+      <div class="row"><button id="newFolderBtn">+ New folder</button></div>
+      <div id="folderList" style="margin:6px 0"></div>
+      <div class="drop" id="photoDrop">Drop photos here or <label style="display:inline;color:var(--accent);cursor:pointer;margin:0">browse<input type="file" id="photoUp" accept="image/*" multiple hidden></label><br>into <b id="photoTarget">images</b></div>
+      <input id="photoSearch" placeholder="Search photos…">
+      <div class="img-grid" id="photoGrid" style="margin-top:6px"></div>
+      <p class="muted">Click a photo to put it on the selected image. Photos are published with your next <b>Publish</b>.</p>
+    </div>
+    <div class="body hide" id="sideSite">
+      <div class="dir">Switches (whole site)</div>
+      <div id="switches"></div>
+      <label>Animations for new visitors</label>
+      <select id="cfgDefaultMotion"><option value="auto">Follow their device setting</option><option value="on">Always on</option><option value="off">Always off</option></select>
+      <div class="dir">Announcement bar</div>
+      <div class="sw"><span>Show announcement<small>Thin strip at the top of every page</small></span><input type="checkbox" class="tog" id="annOn"></div>
+      <input id="annText" placeholder="Announcement text">
+      <input id="annLink" placeholder="Link (optional), e.g. #contact" style="margin-top:6px">
+      <div class="dir">SEO for current page</div>
+      <label>Page title (browser tab &amp; Google)</label><input id="seoTitle">
+      <label>Description (Google snippet)</label><textarea id="seoDesc" rows="3" style="font-family:inherit"></textarea>
+      <label>Share image URL (WhatsApp / social preview)</label><input id="seoImg" placeholder="/images/share.jpg">
+      <button id="seoApply" style="width:100%;margin-top:6px">Apply SEO to this page</button>
+      <div class="dir">Backend</div>
+      <button id="genSitemap" style="width:100%">Generate sitemap.xml + robots.txt</button>
+      <p class="muted" style="margin:6px 2px">Open a config file in the code editor:</p>
+      <div class="blocks" id="backendFiles"></div>
+      <p class="muted" style="margin:6px 2px">Build &amp; hosting settings live on Render: <a id="renderLink" href="https://dashboard.render.com" target="_blank" rel="noopener">open Render dashboard ↗</a></p>
+    </div>
     <div class="body hide" id="sideTools">
       <div class="dir">Find &amp; replace (all files)</div>
       <input id="findIn" placeholder="Find…">
@@ -157,6 +200,13 @@ kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--lin
         <button id="selDup">Duplicate</button>
         <button id="selDel" class="danger">Delete</button>
       </div>
+      <label>Insert after this</label>
+      <div class="blocks" id="insBlocks">
+        <button data-ins="h2">Heading</button><button data-ins="p">Paragraph</button><button data-ins="btn">Button</button>
+        <button data-ins="img">Image</button><button data-ins="hr">Divider</button><button data-ins="space">Spacer</button>
+        <button data-ins="list">List</button><button data-ins="quote">Quote</button><button data-ins="section">Section</button>
+      </div>
+      <div class="row" style="margin-top:6px"><button id="selHide">Hide on phones</button><button id="selShow">Show again</button></div>
       <div id="fText"><label>Text</label><textarea id="iText" rows="3"></textarea></div>
       <div id="fHref"><label>Link (href)</label><input id="iHref"></div>
       <div id="fSrc"><label>Image (src)</label><input id="iSrc"><label>Alt text</label><input id="iAlt"></div>
@@ -342,7 +392,7 @@ function renderSide() {
 }
 $$('.side .tabs button').forEach((b) => b.onclick = () => {
   $$('.side .tabs button').forEach((x) => x.classList.toggle('on', x === b));
-  ['pages', 'files', 'tools'].forEach((k) => $('#side' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hide', k !== b.dataset.side));
+  ['pages', 'files', 'photos', 'site', 'tools'].forEach((k) => $('#side' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hide', k !== b.dataset.side));
 });
 
 // ---------- open / modes ----------
@@ -778,6 +828,192 @@ $('#aiUndo').onclick = () => {
   if (f) { f.cur = aiBackup.text; if (current === aiBackup.path) { setEditorValue(f.cur, current); if (mode !== 'code') renderVisual(); } refreshDirty(); }
   aiBackup = null; toast('AI change undone.');
 };
+
+// ---------- insert blocks ----------
+const BLOCKS = {
+  h2: '<h2 style="font-size:36px;margin:24px 0 8px">New heading</h2>',
+  p: '<p style="font-size:17px;line-height:1.7;margin:0 0 16px;max-width:60ch">New paragraph. Double-click to edit this text.</p>',
+  btn: '<a href="#contact" style="display:inline-block;padding:14px 26px;border-radius:999px;background:#111;color:#F4F1EC;text-decoration:none;letter-spacing:.12em;text-transform:uppercase;font-size:13px">New button</a>',
+  img: '<img src="https://picsum.photos/1200/700" alt="Describe this image" style="display:block;width:100%;max-width:900px;height:auto;border-radius:12px;margin:16px 0">',
+  hr: '<hr style="border:0;border-top:1px solid #D8D1C5;margin:40px 0">',
+  space: '<div aria-hidden="true" style="height:64px"></div>',
+  list: '<ul style="font-size:17px;line-height:1.8;margin:0 0 16px"><li>First point</li><li>Second point</li><li>Third point</li></ul>',
+  quote: '<blockquote style="margin:24px 0;padding:8px 0 8px 20px;border-left:3px solid #FC7726;font-size:22px;line-height:1.5">“A short quote goes here.”<br><small style="font-size:13px;opacity:.7">— Name</small></blockquote>',
+  section: '<section style="max-width:1200px;margin:0 auto;padding:96px 24px"><h2 style="font-size:40px;margin:0 0 12px">New section</h2><p style="font-size:17px;line-height:1.7;max-width:60ch">Write something here.</p></section>',
+};
+$$('#insBlocks [data-ins]').forEach((b) => b.onclick = () => edit((el) => {
+  const t = el.ownerDocument.createElement('template');
+  t.innerHTML = BLOCKS[b.dataset.ins];
+  const n = t.content.firstElementChild;
+  el.after(n); sel.removeAttribute('data-xa-sel'); sel = n; n.setAttribute('data-xa-sel', '');
+}));
+const HIDE_CSS = '@media (max-width:640px){.xa-hide-phone{display:none!important}}';
+$('#selHide').onclick = () => edit((el) => {
+  el.classList.add('xa-hide-phone');
+  const f = files.get(current);
+  if (!f.cur.includes(HIDE_CSS)) setTimeout(() => { f.cur = f.cur.replace(/<\/head>/i, `<style>${HIDE_CSS}</style>\n</head>`); setEditorValue(f.cur, current); refreshDirty(); }, 0);
+});
+$('#selShow').onclick = () => edit((el) => el.classList.remove('xa-hide-phone'));
+
+// ---------- Site: switches, announcement, SEO, backend ----------
+const CFG_PATH = 'src/site-config.json';
+const SWITCHES = [
+  ['motionButton', 'Motion on/off button', 'Small button in the bottom-left corner'],
+  ['smoothScroll', 'Smooth scrolling', 'Buttery scroll instead of normal steps'],
+  ['headerAnimations', 'Header animations', 'Bouncy logo, sliding menu pill, progress line'],
+  ['heroAnimations', 'Headline entrance', 'Letters rise in when the home page opens'],
+  ['cursorEffects', 'Cursor effects', 'Glass cursor trail and magnetic buttons'],
+  ['scrollReveals', 'Reveal on scroll', 'Sections slide in as you scroll'],
+  ['footerGame', 'Footer game', 'Shape Stack strip above the footer'],
+];
+let siteCfg = null;
+async function loadSiteCfg() {
+  try { const f = await ensure(CFG_PATH); siteCfg = JSON.parse(f.cur); }
+  catch { siteCfg = null; $('#switches').innerHTML = '<p class="muted">site-config.json not found in the repo yet.</p>'; return; }
+  $('#switches').innerHTML = SWITCHES.map(([k, t, d]) => `<div class="sw"><span>${t}<small>${d}</small></span><input type="checkbox" class="tog" data-cfg="${k}" ${siteCfg[k] !== false ? 'checked' : ''}></div>`).join('');
+  $$('#switches [data-cfg]').forEach((c) => c.onchange = () => { siteCfg[c.dataset.cfg] = c.checked; writeCfg(); });
+  $('#cfgDefaultMotion').value = siteCfg.defaultMotion || 'auto';
+  const a = siteCfg.announcement || {};
+  $('#annOn').checked = !!a.on; $('#annText').value = a.text || ''; $('#annLink').value = a.link || '';
+}
+function writeCfg() {
+  const f = files.get(CFG_PATH);
+  f.cur = JSON.stringify(siteCfg, null, 2) + '\n';
+  if (current === CFG_PATH) setEditorValue(f.cur, current);
+  refreshDirty();
+  toast('Switch changed — Publish to apply it to the live site.');
+}
+$('#cfgDefaultMotion').onchange = (e) => { if (!siteCfg) return; siteCfg.defaultMotion = e.target.value; writeCfg(); };
+['#annOn', '#annText', '#annLink'].forEach((id) => { $(id).onchange = () => {
+  if (!siteCfg) return;
+  siteCfg.announcement = { on: $('#annOn').checked, text: $('#annText').value, link: $('#annLink').value };
+  writeCfg();
+}; });
+function loadSeo() {
+  const f = current && files.get(current);
+  const ok = f && !f.binary && /\.html?$/.test(current);
+  ['#seoTitle', '#seoDesc', '#seoImg', '#seoApply'].forEach((id) => { $(id).disabled = !ok; });
+  if (!ok) return;
+  const t = f.cur.match(/<title>([\s\S]*?)<\/title>/i);
+  const d = f.cur.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']/i);
+  const i = f.cur.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']*)["']/i);
+  $('#seoTitle').value = t ? t[1] : ''; $('#seoDesc').value = d ? d[1] : ''; $('#seoImg').value = i ? i[1] : '';
+}
+$('#seoApply').onclick = () => {
+  const f = files.get(current); if (!f) return;
+  snapshot();
+  const attr = (v) => v.replace(/"/g, '&quot;');
+  const setMeta = (src, re, tag) => re.test(src) ? src.replace(re, tag) : src.replace(/<\/head>/i, `${tag}\n</head>`);
+  let s2 = f.cur;
+  const title = $('#seoTitle').value.trim(), desc = $('#seoDesc').value.trim(), img = $('#seoImg').value.trim();
+  if (title) {
+    s2 = /<title>[\s\S]*?<\/title>/i.test(s2) ? s2.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`) : s2.replace(/<\/head>/i, `<title>${esc(title)}</title>\n</head>`);
+    s2 = setMeta(s2, /<meta\s+property=["']og:title["'][^>]*>/i, `<meta property="og:title" content="${attr(title)}">`);
+  }
+  if (desc) {
+    s2 = setMeta(s2, /<meta\s+name=["']description["'][^>]*>/i, `<meta name="description" content="${attr(desc)}">`);
+    s2 = setMeta(s2, /<meta\s+property=["']og:description["'][^>]*>/i, `<meta property="og:description" content="${attr(desc)}">`);
+  }
+  if (img) s2 = setMeta(s2, /<meta\s+property=["']og:image["'][^>]*>/i, `<meta property="og:image" content="${attr(img.startsWith('/') ? (cfg.live || '') + img : img)}">`);
+  f.cur = s2; setEditorValue(s2, current); refreshDirty(); if (mode !== 'code') renderVisual();
+  toast('SEO updated for ' + current);
+};
+$('#genSitemap').onclick = () => {
+  const base = (cfg.live || '').replace(/\/$/, '');
+  const pages = [...files.keys()].filter((p) => /^[^/]+\.html$/.test(p) && !files.get(p).deleted);
+  const today = new Date().toISOString().slice(0, 10);
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${base}/${p === 'index.html' ? '' : p}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`;
+  const robots = `User-agent: *\nAllow: /\nDisallow: /admin.html\n\nSitemap: ${base}/sitemap.xml\n`;
+  [['public/sitemap.xml', xml], ['public/robots.txt', robots]].forEach(([p, c]) => {
+    const f = files.get(p) || { loaded: true, orig: '', isNew: true };
+    if (!f.loaded) { f.loaded = true; f.orig = ''; }
+    f.cur = c; files.set(p, f);
+  });
+  refreshDirty(); toast(`sitemap.xml (${pages.length} pages) + robots.txt ready — Publish to make them live.`);
+};
+function renderBackend() {
+  const list = ['src/site-config.json', 'render.yaml', 'vite.config.js', 'package.json', '.node-version', '.gitignore', 'src/style.css', 'src/main.js', 'src/studio.js'];
+  $('#backendFiles').innerHTML = list.filter((p) => files.has(p)).map((p) => `<button data-open="${esc(p)}" title="${esc(p)}">${esc(p.split('/').pop())}</button>`).join('');
+  $$('#backendFiles [data-open]').forEach((b) => b.onclick = () => { openFile(b.dataset.open); setMode('code'); });
+}
+
+// ---------- Photos (folders under public/images) ----------
+let photoFolder = 'public/images';
+const extraFolders = new Set();
+const urlOf = (p) => (cfg.live || '') + '/' + p.replace(/^public\//, '');
+function photoPaths() { return [...files.keys()].filter((p) => isImg(p) && !files.get(p).deleted && !p.startsWith('node_modules')); }
+function renderPhotos() {
+  const folders = new Set(['public/images', ...extraFolders]);
+  photoPaths().forEach((p) => folders.add(p.slice(0, p.lastIndexOf('/')) || '/'));
+  const count = (d) => photoPaths().filter((p) => p.slice(0, p.lastIndexOf('/')) === d).length;
+  $('#folderList').innerHTML = [...folders].sort().map((d) => `<div class="folder ${d === photoFolder ? 'on' : ''}" data-folder="${esc(d)}">📁 ${esc(d.replace(/^public\//, '') || '/')} <span class="muted" style="margin-left:auto">${count(d)}</span></div>`).join('');
+  $$('#folderList [data-folder]').forEach((el) => el.onclick = () => { photoFolder = el.dataset.folder; renderPhotos(); });
+  $('#photoTarget').textContent = photoFolder.replace(/^public\//, '');
+  const q = $('#photoSearch').value.toLowerCase();
+  const items = photoPaths().filter((p) => p.slice(0, p.lastIndexOf('/')) === photoFolder && p.toLowerCase().includes(q));
+  $('#photoGrid').innerHTML = items.map((p) => `<div class="photo"><img alt="" data-use="${esc(p)}" src="${esc(files.get(p).preview || urlOf(p))}" onerror="this.style.opacity=.2">${esc(p.split('/').pop())}<div class="acts"><button data-copy="${esc(p)}" title="Copy link">Link</button><button data-move="${esc(p)}" title="Rename / move">Move</button><button data-del="${esc(p)}" class="danger" title="Delete">✕</button></div></div>`).join('') || '<p class="muted">No photos in this folder yet.</p>';
+  $$('#photoGrid [data-use]').forEach((el) => el.onclick = () => usePhoto(el.dataset.use));
+  $$('#photoGrid [data-copy]').forEach((el) => el.onclick = () => { navigator.clipboard?.writeText('/' + el.dataset.copy.replace(/^public\//, '')); toast('Link copied: /' + el.dataset.copy.replace(/^public\//, '')); });
+  $$('#photoGrid [data-del]').forEach((el) => el.onclick = () => {
+    if (!confirm('Delete this photo? (takes effect when you publish)')) return;
+    const f = files.get(el.dataset.del); if (f.isNew) files.delete(el.dataset.del); else f.deleted = true;
+    refreshDirty(); renderPhotos();
+  });
+  $$('#photoGrid [data-move]').forEach((el) => el.onclick = async () => {
+    const from = el.dataset.move;
+    const to = prompt('New name or folder/name (inside images):', from.replace(/^public\//, ''));
+    if (!to) return;
+    const dest = 'public/' + to.replace(/^\/+|^public\//g, '');
+    if (dest === from) return;
+    try { await ensure(from); } catch (e) { return toast(e.message); }
+    const f = files.get(from);
+    files.set(dest, { loaded: true, binary: true, b64: f.b64, isNew: true, preview: f.preview || urlOf(from) });
+    if (f.isNew) files.delete(from); else f.deleted = true;
+    // update links in pages
+    const oldUrl = '/' + from.replace(/^public\//, ''), newUrl = '/' + dest.replace(/^public\//, '');
+    for (const p of [...files.keys()].filter((x) => /\.(html|css|js)$/.test(x) && !files.get(x).deleted)) {
+      const pf = files.get(p); if (pf.loaded && !pf.binary && pf.cur.includes(oldUrl)) pf.cur = pf.cur.split(oldUrl).join(newUrl);
+    }
+    refreshDirty(); renderPhotos(); if (current) openFile(current);
+    toast('Moved. Pages that used it were updated.');
+  });
+}
+function usePhoto(p) {
+  const site = '/' + p.replace(/^public\//, '');
+  if (sel && sel.tagName === 'IMG') { edit((x) => x.setAttribute('src', site)); toast('Photo set on the selected image.'); }
+  else if (sel) { edit((x) => { x.style.backgroundImage = `url('${site}')`; x.style.backgroundSize = 'cover'; x.style.backgroundPosition = 'center'; }); toast('Photo set as background.'); }
+  else { navigator.clipboard?.writeText(site); toast('Select an image first (link copied: ' + site + ').'); }
+}
+async function addPhotos(list) {
+  for (const file of list) {
+    if (!file.type.startsWith('image/')) continue;
+    if (file.size > 20e6) { toast(file.name + ' is over 20 MB — skipped.'); continue; }
+    const name = file.name.toLowerCase().replace(/[^a-z0-9.\-_]/g, '-');
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    files.set(photoFolder + '/' + name, { loaded: true, binary: true, b64: btoa(bin), isNew: true, preview: URL.createObjectURL(file) });
+  }
+  refreshDirty(); renderPhotos(); toast('Photos added — Publish to upload them.');
+}
+$('#photoUp').onchange = (e) => { addPhotos(e.target.files); e.target.value = ''; };
+const drop = $('#photoDrop');
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); addPhotos(e.dataTransfer.files); };
+$('#photoSearch').oninput = renderPhotos;
+$('#newFolderBtn').onclick = () => {
+  const n = (prompt('Folder name (e.g. films, food, team):') || '').trim().toLowerCase().replace(/[^a-z0-9\-_/]/g, '-');
+  if (!n) return;
+  photoFolder = 'public/images/' + n.replace(/^\/+/, ''); extraFolders.add(photoFolder); renderPhotos();
+  toast('Folder ready — drop photos into it.');
+};
+// refresh these panels whenever the file list changes
+const _renderSide = renderSide;
+renderSide = function () { _renderSide(); renderPhotos(); renderBackend(); };
+const _openFile = openFile;
+openFile = async function (p) { await _openFile(p); loadSeo(); };
+const _loadTree = loadTree;
+loadTree = async function () { await _loadTree(); loadSiteCfg(); $('#renderLink').href = 'https://dashboard.render.com'; };
 
 // ---------- boot ----------
 setMode('visual');
